@@ -4,120 +4,101 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Linq;
 using System.Collections.Generic;
+using static ToggleMakerClass;
 
-public class ToggleToolWindow : EditorWindow
+public class VRCToggleToolGUI : EditorWindow
 {
-    private GameObject targetObject;
+    private ToggleMaker processor = new ToggleMaker();
 
-    private bool ObjSelected = false;
-    private bool DescIsThere = false;
-    private bool ParamIsThere = false;
-    private bool MenuIsThere = false;
-    private bool FxIsThere = false;
+    private bool                        ObjSelected     = false;
+    private bool                        DescIsThere     = false;
+    private bool                        ParamIsThere    = false;
+    private bool                        MenuIsThere     = false;
+    private bool                        FxIsThere       = false;
 
-    private Vector2 scrollPosition;
+    private Vector2                     scrollPosition;
 
-    private List<VRCExpressionsMenu> availableMenus =
-    new List<VRCExpressionsMenu>();
+    private List<VRCExpressionsMenu>    availableMenus  = new List<VRCExpressionsMenu>();
 
-    private enum ParameterType
-    {
-        Bool,
-        Int
-    }
-
-    private class ToggleItem
-    {
-        public string name;
-        public int offSlider = 0;
-        public int onSlider = 100;
-        public bool selected;
-        public bool isGroup;
-        public SkinnedMeshRenderer targetMesh;
-        public int selectedShapeKey = 0;
-        public VRCExpressionsMenu targetMenu;
-        public bool isExpanded = false;
-
-        public List<ToggleItem> children = new List<ToggleItem>();
-        public ParameterType selectedType = ParameterType.Bool;
-    }
-
-    private List<ToggleItem> toggleItems = new List<ToggleItem>();
+    public AvatarData avatardata = new AvatarData();
 
     private const int MaxSlots = 256;
 
     private void GroupSelected()
     {
         List<ToggleItem> selectedItems =
-            toggleItems.FindAll(item => item.selected && !item.isGroup);
+            avatardata.toggleItems.FindAll(item => item.selected && !item.isGroup);
 
         if (selectedItems.Count < 2)
             return;
 
-        int insertIndex = toggleItems.IndexOf(selectedItems[0]);
+        int insertIndex = avatardata.toggleItems.IndexOf(selectedItems[0]);
 
         ToggleItem group = new ToggleItem
         {
-            name = "Group",
-            isGroup = true,
-            selected = false,
-            children = selectedItems,
-            isExpanded = true
+            name        = "Group",
+            isGroup     = true,
+            selected    = false,
+            children    = selectedItems,
+            isExpanded  = true
         };
 
         foreach (ToggleItem item in selectedItems)
         {
-            toggleItems.Remove(item);
+            avatardata.toggleItems.Remove(item);
         }
 
-        toggleItems.Insert(insertIndex, group);
+        avatardata.toggleItems.Insert(insertIndex, group);
     }
 
-    private void Ungroup(ToggleItem group)
+    private void Ungroup(
+        ToggleItem  group
+        )
     {
-        int index = toggleItems.IndexOf(group);
+        int index = avatardata.toggleItems.IndexOf(group);
 
-        if (index < 0)
-            return;
+        if (index < 0) return;
 
-        toggleItems.RemoveAt(index);
+        avatardata.toggleItems.RemoveAt(index);
 
         foreach (ToggleItem item in group.children){
             item.selected = false;
         }
 
-        toggleItems.InsertRange(index, group.children);
+        avatardata.toggleItems.InsertRange(index, group.children);
     }
 
     [MenuItem("Tools/VRChat Toggle Tool")]
 
     public static void ShowWindow()
     {
-        GetWindow<ToggleToolWindow>("Toggle Tool");
+        GetWindow<VRCToggleToolGUI>("Toggle Tool");
     }
 
     private VRCAvatarDescriptor GetAvatarDescriptor()
     {
-        if (targetObject == null)
+        if (avatardata.targetObject == null)
             return null;
 
-        return targetObject.GetComponentInParent<VRCAvatarDescriptor>();
+        return avatardata.targetObject.GetComponentInParent<VRCAvatarDescriptor>();
     }
 
-    private List<VRCExpressionsMenu> GetAllMenus(VRCExpressionsMenu root)
+    private List<VRCExpressionsMenu> GetAllMenus(
+        VRCExpressionsMenu  root
+        )
     {
-        List<VRCExpressionsMenu> result = new List<VRCExpressionsMenu>();
+        List<VRCExpressionsMenu>    result  = new List<VRCExpressionsMenu>();
         HashSet<VRCExpressionsMenu> visited = new HashSet<VRCExpressionsMenu>();
 
-        void Visit(VRCExpressionsMenu current)
+        void Visit(
+            VRCExpressionsMenu current
+            )
         {
-            if (current == null || !visited.Add(current))
-                return;
+            if (current == null || !visited.Add(current)) return;
 
             result.Add(current);
 
-            if (current.controls == null)
-                return;
+            if (current.controls == null) return;
 
             foreach (var control in current.controls)
             {
@@ -136,7 +117,9 @@ public class ToggleToolWindow : EditorWindow
         return result;
     }
 
-    private void ExpressionSelector(ToggleItem item)
+    private void ExpressionSelector(
+        ToggleItem  item
+        )
     {
         string[] menuNames = new[] { "None" }
             .Concat(availableMenus.Select(m => m.name))
@@ -160,7 +143,10 @@ public class ToggleToolWindow : EditorWindow
             : availableMenus[newIndex - 1];
     }
 
-    private void Entries(ToggleItem item, bool grouping)
+    private void Entries(
+        ToggleItem  item, 
+        bool        grouping
+        )
     {
         using (new EditorGUILayout.VerticalScope())
         {
@@ -264,7 +250,10 @@ public class ToggleToolWindow : EditorWindow
         }
     }
 
-    private bool CheckAndDisplay(string label, Object target)
+    private bool CheckAndDisplay(
+        string  label, 
+        Object  target
+    )
     {
         if (target != null)
         {
@@ -281,52 +270,47 @@ public class ToggleToolWindow : EditorWindow
 
         EditorGUILayout.Space(10);
 
-        targetObject = (GameObject)EditorGUILayout.ObjectField(
+        avatardata.targetObject = (GameObject)EditorGUILayout.ObjectField(
             "Target Avatar",
-            targetObject,
+            avatardata.targetObject,
             typeof(GameObject),
             true
         );
 
         EditorGUILayout.Space(10);
 
-        if (targetObject != null)
+        if (avatardata.targetObject != null)
         {
             ObjSelected = true;
 
             EditorGUILayout.LabelField(
                 "Selected GameObject",
-                targetObject.name
+                avatardata.targetObject.name
             );
 
-            VRCAvatarDescriptor avatar = GetAvatarDescriptor();
-            VRCExpressionParameters parameters;
-            VRCExpressionsMenu menu;
-            VRCAvatarDescriptor.CustomAnimLayer fxLayer;
+            avatardata.avatar          = GetAvatarDescriptor();
 
-            if (avatar != null)
+            if (avatardata.avatar != null)
             {
                 DescIsThere = true;
 
                 // Expression Parameters
-                parameters = avatar.expressionParameters;
-                ParamIsThere = CheckAndDisplay("Expression Parameters", parameters);
+                avatardata.parameters       = avatardata.avatar.expressionParameters;
+                ParamIsThere                = CheckAndDisplay("Expression Parameters", avatardata.parameters);
 
                 // Expression Menu
-                menu = avatar.expressionsMenu;
-
-                availableMenus = GetAllMenus(menu);
-
-                MenuIsThere = CheckAndDisplay("Expression Menu", menu);
+                avatardata.menu             = avatardata.avatar.expressionsMenu;
+                availableMenus              = GetAllMenus(avatardata.menu);
+                MenuIsThere                 = CheckAndDisplay("Expression Menu", avatardata.menu);
 
                 // FX Menu
 
-                fxLayer = avatar.baseAnimationLayers.FirstOrDefault(
+                avatardata.fxLayer          = avatardata.avatar.baseAnimationLayers.FirstOrDefault(
                     layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX
                 );
-                FxIsThere = CheckAndDisplay("FX Controller", fxLayer.animatorController);
+                FxIsThere                   = CheckAndDisplay("FX Controller", avatardata.fxLayer.animatorController);
 
-                if (parameters != null && menu != null && fxLayer.animatorController != null){
+                if (avatardata.parameters != null && avatardata.menu != null && avatardata.fxLayer.animatorController != null){
                     EditorGUILayout.Space(15);
 
                     EditorGUILayout.LabelField("Toggle Settings", EditorStyles.boldLabel);
@@ -335,7 +319,7 @@ public class ToggleToolWindow : EditorWindow
                     {
                         if (GUILayout.Button("Select All", GUILayout.Height(25)))
                         {
-                            foreach (ToggleItem item in toggleItems)
+                            foreach (ToggleItem item in avatardata.toggleItems)
                             {
                                 if (item.isGroup == true ) continue;
                                 item.selected = true;
@@ -343,7 +327,7 @@ public class ToggleToolWindow : EditorWindow
                         }
                         if (GUILayout.Button("Deselect All", GUILayout.Height(25)))
                         {
-                            foreach (ToggleItem item in toggleItems)
+                            foreach (ToggleItem item in avatardata.toggleItems)
                             {
                                 if (item.isGroup == true ) continue;
                                 item.selected = false;
@@ -353,7 +337,7 @@ public class ToggleToolWindow : EditorWindow
                         GUILayout.FlexibleSpace();
 
                         // Group Selected
-                        GUI.enabled = toggleItems.FindAll(
+                        GUI.enabled = avatardata.toggleItems.FindAll(
                             item => item.selected && !item.isGroup
                         ).Count >= 2;
 
@@ -363,19 +347,19 @@ public class ToggleToolWindow : EditorWindow
                         }
 
                         // Add
-                        GUI.enabled = toggleItems.Count < MaxSlots;
+                        GUI.enabled = avatardata.toggleItems.Count < MaxSlots;
 
                         if (GUILayout.Button("+", GUILayout.Width(40), GUILayout.Height(25)))
                         {
                             ToggleItem newItem;
 
-                            if (toggleItems.Count > 0)
+                            if (avatardata.toggleItems.Count > 0)
                             {
-                                ToggleItem lastItem = toggleItems[toggleItems.Count - 1];
+                                ToggleItem lastItem = avatardata.toggleItems[avatardata.toggleItems.Count - 1];
 
                                 newItem = new ToggleItem
                                 {
-                                    name = $"Toggle {toggleItems.Count + 1}",
+                                    name = $"Toggle {avatardata.toggleItems.Count + 1}",
                                     selected = false,
                                     isGroup = false,
 
@@ -392,22 +376,22 @@ public class ToggleToolWindow : EditorWindow
                             {
                                 newItem = new ToggleItem
                                 {
-                                    name = "Toggle 1",
-                                    selected = false,
-                                    isGroup = false,
-                                    isExpanded = true
+                                    name        = "Toggle 1",
+                                    selected    = false,
+                                    isGroup     = false,
+                                    isExpanded  = true
                                 };
                             }
 
-                            toggleItems.Add(newItem);
+                            avatardata.toggleItems.Add(newItem);
                         }
 
                         // Remove
-                        GUI.enabled = toggleItems.Count > 0;
+                        GUI.enabled = avatardata.toggleItems.Count > 0;
 
                         if (GUILayout.Button("-", GUILayout.Width(40), GUILayout.Height(25)))
                         {
-                            toggleItems.RemoveAt(toggleItems.Count - 1);
+                            avatardata.toggleItems.RemoveAt(avatardata.toggleItems.Count - 1);
                         }
 
                         GUI.enabled = true;
@@ -417,7 +401,7 @@ public class ToggleToolWindow : EditorWindow
                         scrollPosition
                     );
                     
-                    foreach (ToggleItem item in toggleItems)
+                    foreach (ToggleItem item in avatardata.toggleItems)
                     {
                         using (new EditorGUILayout.VerticalScope("box"))
                         {
@@ -485,7 +469,7 @@ public class ToggleToolWindow : EditorWindow
                             }
                             else
                             {   
-                                Entries(item, false, availableMenus);
+                                Entries(item, false);
                             }
                         }
                         EditorGUILayout.Space(5);
@@ -539,17 +523,10 @@ public class ToggleToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(15);
-        if (ObjSelected == false){
+        if (ObjSelected == true){
             if (GUILayout.Button("Generate", GUILayout.Height(35)))
             {
-                Debug.Log("Generate Button Clicked!");
-            }
-        }
-        
-        if (ObjSelected == false){
-            if (GUILayout.Button("Generate", GUILayout.Height(35)))
-            {
-                Debug.Log("Generate Button Clicked!");
+                processor.Process(avatardata);
             }
         }
         
