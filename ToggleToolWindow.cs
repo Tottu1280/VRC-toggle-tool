@@ -15,6 +15,9 @@ public class ToggleToolWindow : EditorWindow
     private bool MenuIsThere = false;
     private bool FxIsThere = false;
 
+    private List<VRCExpressionsMenu> availableMenus =
+    new List<VRCExpressionsMenu>();
+
     private enum ParameterType
     {
         Bool,
@@ -30,6 +33,7 @@ public class ToggleToolWindow : EditorWindow
         public bool isGroup;
         public SkinnedMeshRenderer targetMesh;
         public int selectedShapeKey = 0;
+        public VRCExpressionsMenu targetMenu;
 
         public List<ToggleItem> children = new List<ToggleItem>();
         public ParameterType selectedType = ParameterType.Bool;
@@ -96,7 +100,39 @@ public class ToggleToolWindow : EditorWindow
         return targetObject.GetComponentInParent<VRCAvatarDescriptor>();
     }
 
-    private void Entries(ToggleItem item, bool grouping)
+    private List<VRCExpressionsMenu> GetAllMenus(VRCExpressionsMenu root)
+    {
+        List<VRCExpressionsMenu> result = new List<VRCExpressionsMenu>();
+        HashSet<VRCExpressionsMenu> visited = new HashSet<VRCExpressionsMenu>();
+
+        void Visit(VRCExpressionsMenu current)
+        {
+            if (current == null || !visited.Add(current))
+                return;
+
+            result.Add(current);
+
+            if (current.controls == null)
+                return;
+
+            foreach (var control in current.controls)
+            {
+                if (control == null)
+                    continue;
+
+                if (control.type == VRCExpressionsMenu.Control.ControlType.SubMenu)
+                {
+                    Visit(control.subMenu);
+                }
+            }
+        }
+
+        Visit(root);
+
+        return result;
+    }
+
+    private void Entries(ToggleItem item, bool grouping, List<VRCExpressionsMenu> availableMenus)
     {
         using (new EditorGUILayout.VerticalScope())
         {
@@ -115,6 +151,30 @@ public class ToggleToolWindow : EditorWindow
                     GUILayout.MinWidth(100)
                 );
             }
+
+            EditorGUILayout.Space(10);
+
+            // Expression Menu Selection
+            string[] menuNames = new[] { "None" }
+                .Concat(availableMenus.Select(m => m.name))
+                .ToArray();
+
+            int selectedIndex = item.targetMenu == null
+                ? 0
+                : availableMenus.IndexOf(item.targetMenu) + 1;
+
+            if (selectedIndex < 0)
+                selectedIndex = 0;
+
+            int newIndex = EditorGUILayout.Popup(
+                "Expression Menu",
+                selectedIndex,
+                menuNames
+            );
+
+            item.targetMenu = newIndex == 0
+                ? null
+                : availableMenus[newIndex - 1];
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -224,6 +284,9 @@ public class ToggleToolWindow : EditorWindow
 
                 // Expression Menu
                 menu = avatar.expressionsMenu;
+
+                availableMenus = GetAllMenus(menu);
+
                 MenuIsThere = CheckAndDisplay("Expression Menu", menu);
 
                 // FX Menu
@@ -257,12 +320,36 @@ public class ToggleToolWindow : EditorWindow
 
                         if (GUILayout.Button("+", GUILayout.Width(40), GUILayout.Height(25)))
                         {
-                            toggleItems.Add(new ToggleItem
+                            ToggleItem newItem;
+
+                            if (toggleItems.Count > 0)
                             {
-                                name = $"Toggle {toggleItems.Count + 1}",
-                                selected = false,
-                                isGroup = false
-                            });
+                                ToggleItem lastItem = toggleItems[toggleItems.Count - 1];
+
+                                newItem = new ToggleItem
+                                {
+                                    name = $"Toggle {toggleItems.Count + 1}",
+                                    selected = false,
+                                    isGroup = false,
+
+                                    targetMesh = lastItem.targetMesh,
+                                    selectedShapeKey = lastItem.selectedShapeKey,
+                                    offSlider = lastItem.offSlider,
+                                    onSlider = lastItem.onSlider,
+                                    selectedType = lastItem.selectedType
+                                };
+                            }
+                            else
+                            {
+                                newItem = new ToggleItem
+                                {
+                                    name = "Toggle 1",
+                                    selected = false,
+                                    isGroup = false
+                                };
+                            }
+
+                            toggleItems.Add(newItem);
                         }
 
                         // Remove
@@ -316,7 +403,7 @@ public class ToggleToolWindow : EditorWindow
                                 {
                                     using (new EditorGUILayout.HorizontalScope())
                                     {
-                                        Entries(child, true);
+                                        Entries(child, true, availableMenus);
                                     }
                                 }
 
@@ -324,7 +411,7 @@ public class ToggleToolWindow : EditorWindow
                             }
                             else
                             {   
-                                Entries(item, false);
+                                Entries(item, false, availableMenus);
                             }
                         }
                         EditorGUILayout.Space(5);
@@ -377,10 +464,12 @@ public class ToggleToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(15);
-
-        if (GUILayout.Button("Generate", GUILayout.Height(35)))
-        {
-            Debug.Log("Generate Button Clicked!");
+        if (ObjSelected == false){
+            if (GUILayout.Button("Generate", GUILayout.Height(35)))
+            {
+                Debug.Log("Generate Button Clicked!");
+            }
         }
+        
     }   
 }
