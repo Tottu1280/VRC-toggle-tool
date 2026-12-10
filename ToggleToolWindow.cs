@@ -317,9 +317,6 @@ public class ToggleToolWindow : EditorWindow
 
                 availableMenus = GetAllMenus(menu);
 
-
-                availableMenus = GetAllMenus(menu);
-
                 MenuIsThere = CheckAndDisplay("Expression Menu", menu);
 
                 // FX Menu
