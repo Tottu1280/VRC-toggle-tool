@@ -317,6 +317,9 @@ public class ToggleToolWindow : EditorWindow
 
                 availableMenus = GetAllMenus(menu);
 
+
+                availableMenus = GetAllMenus(menu);
+
                 MenuIsThere = CheckAndDisplay("Expression Menu", menu);
 
                 // FX Menu
@@ -485,7 +488,7 @@ public class ToggleToolWindow : EditorWindow
                             }
                             else
                             {   
-                                Entries(item, false);
+                                Entries(item, false, availableMenus);
                             }
                         }
                         EditorGUILayout.Space(5);
@@ -539,6 +542,13 @@ public class ToggleToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(15);
+        if (ObjSelected == false){
+            if (GUILayout.Button("Generate", GUILayout.Height(35)))
+            {
+                Debug.Log("Generate Button Clicked!");
+            }
+        }
+        
         if (ObjSelected == false){
             if (GUILayout.Button("Generate", GUILayout.Height(35)))
             {
