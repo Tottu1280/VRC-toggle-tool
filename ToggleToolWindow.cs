@@ -15,6 +15,11 @@ public class ToggleToolWindow : EditorWindow
     private bool MenuIsThere = false;
     private bool FxIsThere = false;
 
+    private Vector2 scrollPosition;
+
+    private List<VRCExpressionsMenu> availableMenus =
+    new List<VRCExpressionsMenu>();
+
     private enum ParameterType
     {
         Bool,
@@ -30,6 +35,8 @@ public class ToggleToolWindow : EditorWindow
         public bool isGroup;
         public SkinnedMeshRenderer targetMesh;
         public int selectedShapeKey = 0;
+        public VRCExpressionsMenu targetMenu;
+        public bool isExpanded = false;
 
         public List<ToggleItem> children = new List<ToggleItem>();
         public ParameterType selectedType = ParameterType.Bool;
@@ -51,10 +58,11 @@ public class ToggleToolWindow : EditorWindow
 
         ToggleItem group = new ToggleItem
         {
-            name = $"Group {toggleItems.Count}",
+            name = "Group",
             isGroup = true,
             selected = false,
-            children = selectedItems
+            children = selectedItems,
+            isExpanded = true
         };
 
         foreach (ToggleItem item in selectedItems)
@@ -96,12 +104,80 @@ public class ToggleToolWindow : EditorWindow
         return targetObject.GetComponentInParent<VRCAvatarDescriptor>();
     }
 
+    private List<VRCExpressionsMenu> GetAllMenus(VRCExpressionsMenu root)
+    {
+        List<VRCExpressionsMenu> result = new List<VRCExpressionsMenu>();
+        HashSet<VRCExpressionsMenu> visited = new HashSet<VRCExpressionsMenu>();
+
+        void Visit(VRCExpressionsMenu current)
+        {
+            if (current == null || !visited.Add(current))
+                return;
+
+            result.Add(current);
+
+            if (current.controls == null)
+                return;
+
+            foreach (var control in current.controls)
+            {
+                if (control == null)
+                    continue;
+
+                if (control.type == VRCExpressionsMenu.Control.ControlType.SubMenu)
+                {
+                    Visit(control.subMenu);
+                }
+            }
+        }
+
+        Visit(root);
+
+        return result;
+    }
+
+    private void ExpressionSelector(ToggleItem item)
+    {
+        string[] menuNames = new[] { "None" }
+            .Concat(availableMenus.Select(m => m.name))
+            .ToArray();
+
+        int selectedIndex = item.targetMenu == null
+            ? 0
+            : availableMenus.IndexOf(item.targetMenu) + 1;
+
+        if (selectedIndex < 0)
+            selectedIndex = 0;
+
+        int newIndex = EditorGUILayout.Popup(
+            "Expression Menu",
+            selectedIndex,
+            menuNames
+        );
+
+        item.targetMenu = newIndex == 0
+            ? null
+            : availableMenus[newIndex - 1];
+    }
+
     private void Entries(ToggleItem item, bool grouping)
     {
         using (new EditorGUILayout.VerticalScope())
         {
             using (new EditorGUILayout.HorizontalScope())
             {
+                Rect foldoutRect = GUILayoutUtility.GetRect(
+                    15,
+                    EditorGUIUtility.singleLineHeight,
+                    GUILayout.Width(15)
+                );
+
+                item.isExpanded = EditorGUI.Foldout(
+                    foldoutRect,
+                    item.isExpanded,
+                    GUIContent.none
+                );
+
                 if (grouping == false)
                 {
                     item.selected = EditorGUILayout.Toggle(
@@ -116,61 +192,75 @@ public class ToggleToolWindow : EditorWindow
                 );
             }
 
-            using (new EditorGUILayout.HorizontalScope())
+            if (item.isExpanded)
             {
-                float halfWidth = EditorGUIUtility.currentViewWidth / 2f;
 
-                item.targetMesh = (SkinnedMeshRenderer)EditorGUILayout.ObjectField(
-                    "Target Mesh",
-                    item.targetMesh,
-                    typeof(SkinnedMeshRenderer),
-                    true,
-                    GUILayout.Width(halfWidth)
+                EditorGUILayout.Space(10);
+
+                // Expression Menu Selection
+                if (grouping == false)
+                {
+                    ExpressionSelector(item);
+                }
+
+                //Mesh Selection
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    float halfWidth = EditorGUIUtility.currentViewWidth / 2f;
+
+                    item.targetMesh = (SkinnedMeshRenderer)EditorGUILayout.ObjectField(
+                        "Target Mesh",
+                        item.targetMesh,
+                        typeof(SkinnedMeshRenderer),
+                        true,
+                        GUILayout.Width(halfWidth)
+                    );
+
+                    if (item.targetMesh != null && item.targetMesh.sharedMesh != null)
+                    {
+                        var blendShapes = Enumerable.Range(
+                            0,
+                            item.targetMesh.sharedMesh.blendShapeCount
+                        )
+                        .Select(i => item.targetMesh.sharedMesh.GetBlendShapeName(i))
+                        .ToArray();
+
+                        if (blendShapes.Length > 0)
+                        {
+                            item.selectedShapeKey = Mathf.Clamp(
+                                item.selectedShapeKey,
+                                0,
+                                blendShapes.Length - 1
+                            );
+
+                            item.selectedShapeKey = EditorGUILayout.Popup(
+                                "Shape Key",
+                                item.selectedShapeKey,
+                                blendShapes
+                            );
+                        }
+                    }
+                };
+
+                EditorGUILayout.Space(5);
+
+                item.offSlider = EditorGUILayout.IntSlider(
+                    "Off",
+                    item.offSlider,
+                    0,
+                    100
                 );
 
-                if (item.targetMesh != null && item.targetMesh.sharedMesh != null)
-                {
-                    var blendShapes = Enumerable.Range(
-                        0,
-                        item.targetMesh.sharedMesh.blendShapeCount
-                    )
-                    .Select(i => item.targetMesh.sharedMesh.GetBlendShapeName(i))
-                    .ToArray();
+                item.onSlider = EditorGUILayout.IntSlider(
+                    "On",
+                    item.onSlider,
+                    0,
+                    100
+                );
 
-                    if (blendShapes.Length > 0)
-                    {
-                        item.selectedShapeKey = Mathf.Clamp(
-                            item.selectedShapeKey,
-                            0,
-                            blendShapes.Length - 1
-                        );
-
-                        item.selectedShapeKey = EditorGUILayout.Popup(
-                            "Shape Key",
-                            item.selectedShapeKey,
-                            blendShapes
-                        );
-                    }
-                }
-            };
-
-            EditorGUILayout.Space(5);
-
-            item.offSlider = EditorGUILayout.IntSlider(
-                "Off",
-                item.offSlider,
-                0,
-                100
-            );
-
-            item.onSlider = EditorGUILayout.IntSlider(
-                "On",
-                item.onSlider,
-                0,
-                100
-            );
-
-            EditorGUILayout.Space(10);
+                EditorGUILayout.Space(10);
+            }
         }
     }
 
@@ -224,6 +314,9 @@ public class ToggleToolWindow : EditorWindow
 
                 // Expression Menu
                 menu = avatar.expressionsMenu;
+
+                availableMenus = GetAllMenus(menu);
+
                 MenuIsThere = CheckAndDisplay("Expression Menu", menu);
 
                 // FX Menu
@@ -240,6 +333,23 @@ public class ToggleToolWindow : EditorWindow
 
                     using (new EditorGUILayout.HorizontalScope())
                     {
+                        if (GUILayout.Button("Select All", GUILayout.Height(25)))
+                        {
+                            foreach (ToggleItem item in toggleItems)
+                            {
+                                if (item.isGroup == true ) continue;
+                                item.selected = true;
+                            }
+                        }
+                        if (GUILayout.Button("Deselect All", GUILayout.Height(25)))
+                        {
+                            foreach (ToggleItem item in toggleItems)
+                            {
+                                if (item.isGroup == true ) continue;
+                                item.selected = false;
+                            }
+                        }
+
                         GUILayout.FlexibleSpace();
 
                         // Group Selected
@@ -257,12 +367,39 @@ public class ToggleToolWindow : EditorWindow
 
                         if (GUILayout.Button("+", GUILayout.Width(40), GUILayout.Height(25)))
                         {
-                            toggleItems.Add(new ToggleItem
+                            ToggleItem newItem;
+
+                            if (toggleItems.Count > 0)
                             {
-                                name = $"Toggle {toggleItems.Count + 1}",
-                                selected = false,
-                                isGroup = false
-                            });
+                                ToggleItem lastItem = toggleItems[toggleItems.Count - 1];
+
+                                newItem = new ToggleItem
+                                {
+                                    name = $"Toggle {toggleItems.Count + 1}",
+                                    selected = false,
+                                    isGroup = false,
+
+                                    targetMenu = lastItem.targetMenu,
+                                    targetMesh = lastItem.targetMesh,
+                                    selectedShapeKey = lastItem.selectedShapeKey,
+                                    offSlider = lastItem.offSlider,
+                                    onSlider = lastItem.onSlider,
+                                    selectedType = lastItem.selectedType,
+                                    isExpanded = false
+                                };
+                            }
+                            else
+                            {
+                                newItem = new ToggleItem
+                                {
+                                    name = "Toggle 1",
+                                    selected = false,
+                                    isGroup = false,
+                                    isExpanded = true
+                                };
+                            }
+
+                            toggleItems.Add(newItem);
                         }
 
                         // Remove
@@ -275,7 +412,11 @@ public class ToggleToolWindow : EditorWindow
 
                         GUI.enabled = true;
                     }
-
+                    
+                    scrollPosition = EditorGUILayout.BeginScrollView(
+                        scrollPosition
+                    );
+                    
                     foreach (ToggleItem item in toggleItems)
                     {
                         using (new EditorGUILayout.VerticalScope("box"))
@@ -285,6 +426,18 @@ public class ToggleToolWindow : EditorWindow
                                 // Group Header
                                 using (new EditorGUILayout.HorizontalScope())
                                 {
+                                    Rect foldoutRect = GUILayoutUtility.GetRect(
+                                        15,
+                                        EditorGUIUtility.singleLineHeight,
+                                        GUILayout.Width(15)
+                                    );
+
+                                    item.isExpanded = EditorGUI.Foldout(
+                                        foldoutRect,
+                                        item.isExpanded,
+                                        GUIContent.none
+                                    );
+
                                     item.name = EditorGUILayout.TextField(
                                         item.name,
                                         GUILayout.MinWidth(100)
@@ -307,20 +460,28 @@ public class ToggleToolWindow : EditorWindow
                                     }
                                 }
 
-                                EditorGUILayout.Space(10);
-
-                                // Group Contents
-                                EditorGUI.indentLevel++;
-
-                                foreach (ToggleItem child in item.children)
+                                if (item.isExpanded)
                                 {
-                                    using (new EditorGUILayout.HorizontalScope())
-                                    {
-                                        Entries(child, true);
-                                    }
-                                }
+                                    EditorGUILayout.Space(10);
+                                    
+                                    ExpressionSelector(item);
 
-                                EditorGUI.indentLevel--;
+                                    EditorGUILayout.Space(10);
+
+                                    // Group Contents
+                                    EditorGUI.indentLevel++;
+
+                                    foreach (ToggleItem child in item.children)
+                                    {
+                                        using (new EditorGUILayout.HorizontalScope())
+                                        {
+                                            Entries(child, true);
+                                        }
+                                        EditorGUILayout.Space(5);
+                                    }
+
+                                    EditorGUI.indentLevel--;
+                                }
                             }
                             else
                             {   
@@ -329,6 +490,7 @@ public class ToggleToolWindow : EditorWindow
                         }
                         EditorGUILayout.Space(5);
                     }
+                    EditorGUILayout.EndScrollView();
                 }
 
             }
@@ -377,10 +539,12 @@ public class ToggleToolWindow : EditorWindow
         }
 
         EditorGUILayout.Space(15);
-
-        if (GUILayout.Button("Generate", GUILayout.Height(35)))
-        {
-            Debug.Log("Generate Button Clicked!");
+        if (ObjSelected == false){
+            if (GUILayout.Button("Generate", GUILayout.Height(35)))
+            {
+                Debug.Log("Generate Button Clicked!");
+            }
         }
+        
     }   
 }
