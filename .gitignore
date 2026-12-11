@@ -1,5 +1,6 @@
 LICENCE
-LICENCE.meta
-ToggleMaker.cs.meta
-ToggleMakerClass.cs.meta
-VRCToggleToolGUI.cs.meta
+LICENSE.meta
+Editor/ToggleMaker.cs.meta
+Editor/ToggleMakerClass.cs.meta
+Editor/VRCToggleToolGUI.cs.meta
+Editor.meta
