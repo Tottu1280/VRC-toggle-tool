@@ -1,10 +1,12 @@
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.Animations;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Linq;
 using System.Collections.Generic;
-using static ToggleMakerClass;
+using ToggleMakerClass;
+
 
 public class VRCToggleToolGUI : EditorWindow
 {
@@ -305,12 +307,13 @@ public class VRCToggleToolGUI : EditorWindow
 
                 // FX Menu
 
-                avatardata.fxLayer          = avatardata.avatar.baseAnimationLayers.FirstOrDefault(
+                var FX          = avatardata.avatar.baseAnimationLayers.FirstOrDefault(
                     layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX
                 );
-                FxIsThere                   = CheckAndDisplay("FX Controller", avatardata.fxLayer.animatorController);
+                avatardata.fxLayer = FX.animatorController as AnimatorController;
+                FxIsThere                   = CheckAndDisplay("FX Controller", avatardata.fxLayer);
 
-                if (avatardata.parameters != null && avatardata.menu != null && avatardata.fxLayer.animatorController != null){
+                if (avatardata.parameters != null && avatardata.menu != null && avatardata.fxLayer != null){
                     EditorGUILayout.Space(15);
 
                     EditorGUILayout.LabelField("Toggle Settings", EditorStyles.boldLabel);

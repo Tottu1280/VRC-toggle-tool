@@ -1,11 +1,13 @@
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.Animations;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Linq;
 using System.Collections.Generic;
+using ToggleMakerClass;
 
-public class ToggleMakerClass
+namespace ToggleMakerClass
 {
     public enum ParameterType
     {
@@ -34,7 +36,7 @@ public class ToggleMakerClass
         public VRCAvatarDescriptor                  avatar;  
         public VRCExpressionParameters              parameters;
         public VRCExpressionsMenu                   menu;
-        public VRCAvatarDescriptor.CustomAnimLayer  fxLayer; 
+        public AnimatorController                   fxLayer; 
 
         public List<ToggleItem>                     toggleItems         = new List<ToggleItem>();
     }
