@@ -8,11 +8,6 @@ using System.Collections.Generic;
 
 namespace ToggleMakerClass
 {
-    public enum ParameterType
-    {
-        Bool,
-        Int
-    }
 
     public class ToggleItem
     {
@@ -27,7 +22,6 @@ namespace ToggleMakerClass
         public bool                                 isExpanded          = false;
 
         public List<ToggleItem>                     children            = new List<ToggleItem>();
-        public ParameterType                        selectedType        = ParameterType.Bool;
     }
 
     public class AvatarData{

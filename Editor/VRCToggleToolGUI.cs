@@ -266,6 +266,64 @@ public class VRCToggleToolGUI : EditorWindow
         return false;
     }
 
+    private void GroupEntries(
+        ToggleItem item
+    )
+    {
+        // Group Header
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            Rect foldoutRect = GUILayoutUtility.GetRect(
+                15,
+                EditorGUIUtility.singleLineHeight,
+                GUILayout.Width(15)
+            );
+
+            item.isExpanded = EditorGUI.Foldout(
+                foldoutRect,
+                item.isExpanded,
+                GUIContent.none
+            );
+
+            item.name = EditorGUILayout.TextField(
+                item.name,
+                GUILayout.MinWidth(100)
+            );
+
+            GUILayout.FlexibleSpace();
+
+            // Ungroup
+            if (GUILayout.Button("Ungroup", GUILayout.Width(80)))
+            {
+                Ungroup(item);
+                return;
+            }
+        }
+
+        if (item.isExpanded)
+        {
+            EditorGUILayout.Space(10);
+            
+            ExpressionSelector(item);
+
+            EditorGUILayout.Space(10);
+
+            // Group Contents
+            EditorGUI.indentLevel++;
+
+            foreach (ToggleItem child in item.children)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    Entries(child, true);
+                }
+                EditorGUILayout.Space(5);
+            }
+
+            EditorGUI.indentLevel--;
+        }
+    }
+
     private void OnGUI()
     {
         GUILayout.Label("VRChat Toggle Tool", EditorStyles.boldLabel);
@@ -371,7 +429,6 @@ public class VRCToggleToolGUI : EditorWindow
                                     selectedShapeKey = lastItem.selectedShapeKey,
                                     offSlider = lastItem.offSlider,
                                     onSlider = lastItem.onSlider,
-                                    selectedType = lastItem.selectedType,
                                     isExpanded = false
                                 };
                             }
@@ -410,65 +467,7 @@ public class VRCToggleToolGUI : EditorWindow
                         {
                             if (item.isGroup)
                             {
-                                // Group Header
-                                using (new EditorGUILayout.HorizontalScope())
-                                {
-                                    Rect foldoutRect = GUILayoutUtility.GetRect(
-                                        15,
-                                        EditorGUIUtility.singleLineHeight,
-                                        GUILayout.Width(15)
-                                    );
-
-                                    item.isExpanded = EditorGUI.Foldout(
-                                        foldoutRect,
-                                        item.isExpanded,
-                                        GUIContent.none
-                                    );
-
-                                    item.name = EditorGUILayout.TextField(
-                                        item.name,
-                                        GUILayout.MinWidth(100)
-                                    );
-
-                                    EditorGUILayout.Space(10);
-
-                                    item.selectedType = (ParameterType)EditorGUILayout.EnumPopup(
-                                        "Parameter Type",
-                                        item.selectedType
-                                    );
-
-                                    GUILayout.FlexibleSpace();
-
-                                    // Ungroup
-                                    if (GUILayout.Button("Ungroup", GUILayout.Width(80)))
-                                    {
-                                        Ungroup(item);
-                                        break;
-                                    }
-                                }
-
-                                if (item.isExpanded)
-                                {
-                                    EditorGUILayout.Space(10);
-                                    
-                                    ExpressionSelector(item);
-
-                                    EditorGUILayout.Space(10);
-
-                                    // Group Contents
-                                    EditorGUI.indentLevel++;
-
-                                    foreach (ToggleItem child in item.children)
-                                    {
-                                        using (new EditorGUILayout.HorizontalScope())
-                                        {
-                                            Entries(child, true);
-                                        }
-                                        EditorGUILayout.Space(5);
-                                    }
-
-                                    EditorGUI.indentLevel--;
-                                }
+                                GroupEntries(item);
                             }
                             else
                             {   

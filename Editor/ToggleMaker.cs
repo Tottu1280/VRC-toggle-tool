@@ -32,47 +32,87 @@ public class ToggleMaker
         // ファイル名を除いてフォルダパスだけ取得
         return System.IO.Path.GetDirectoryName(path);
     }
+
+    public void SaveAssetOnAvatarFolder<T>(
+        string      name,
+        T           asset,
+        GameObject  targetObject,
+        string      NewFolderName,
+        string      FileFormat 
+    ) where T : UnityEngine.Object
+    {
+        string folderPath = GetSavePath(targetObject);
+
+        if (folderPath == null) 
+            return;
+
+        string newFolderPath = folderPath + "/" + NewFolderName;
+        if (!AssetDatabase.IsValidFolder(newFolderPath))
+        {
+            AssetDatabase.CreateFolder(
+                folderPath,
+                NewFolderName
+            );
+        }
+
+        string savePath = newFolderPath + "/" + name + FileFormat;
+
+        savePath = AssetDatabase.GenerateUniqueAssetPath(savePath);
+
+        AssetDatabase.CreateAsset(asset, savePath);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+    }
+
+    public string GetPropertyName(
+        ToggleItem item
+    )
+    {
+        string shapeKeyName =
+        item.targetMesh.sharedMesh.GetBlendShapeName(
+            item.selectedShapeKey
+        );
+
+        string propertyName =
+            "blendShape." + shapeKeyName;
+
+        return propertyName;
+    }
+
     public AnimationClip CreateClip(
         ToggleItem    item,
         GameObject    targetObject,
         bool          state
     )
     {
-        AnimationClip clip = new AnimationClip();
-        clip.name = item.name;
-        clip.frameRate = 60f;
+        AnimationClip   clip            = new AnimationClip();
+        clip.name                       = item.name;
+        clip.frameRate                  = 60f;
 
-        int KeyVal = 0;
-        string OnOrOff;
+        string          propertyName    = GetPropertyName(item);
+        AnimationCurve  curve           = new AnimationCurve();
+
+        int     KeyVal      = 0;
+        string  OnOrOff;
 
         if (state)
         {
-            KeyVal = item.onSlider;
+            KeyVal  = item.onSlider;
             OnOrOff = "_On";
         }
         else
         {
-            KeyVal = item.offSlider;
+            KeyVal  = item.offSlider;
             OnOrOff = "_Off";
-        }
+        }  
 
-
-        string shapeKeyName =
-        item.targetMesh.sharedMesh.GetBlendShapeName(
-            item.selectedShapeKey
-        );
-
-        AnimationCurve curve = new AnimationCurve();
-
-        curve.AddKey(0f, item.onSlider);
+        curve.AddKey(0f, KeyVal);
 
         string path = AnimationUtility.CalculateTransformPath(
             item.targetMesh.transform,
             item.targetMesh.transform.root
         );
-
-        string propertyName =
-            "blendShape." + shapeKeyName;
 
         EditorCurveBinding binding =
             EditorCurveBinding.FloatCurve(
@@ -87,29 +127,9 @@ public class ToggleMaker
             curve
         );
 
-        string folderPath = GetSavePath(targetObject);
+        string fileName = item.name + OnOrOff;
 
-        if (folderPath == null) 
-            return null;
-
-
-        string newFolderPath = folderPath + "/ToggleAnimations";
-        if (!AssetDatabase.IsValidFolder(newFolderPath))
-        {
-            AssetDatabase.CreateFolder(
-                folderPath,
-                "ToggleAnimations"
-            );
-        }
-
-        string savePath = newFolderPath + "/" + item.name + OnOrOff + ".anim";
-
-        savePath = AssetDatabase.GenerateUniqueAssetPath(savePath);
-
-        AssetDatabase.CreateAsset(clip, savePath);
-
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
+        SaveAssetOnAvatarFolder(fileName, clip, targetObject, "ToggleAnimations", ".anim");
 
         return clip;
     }
@@ -198,6 +218,36 @@ public class ToggleMaker
         return string.Join("", words);
     }
 
+    public AnimatorStateTransition NewToggleTransitionMaker(
+        AnimatorState from,
+        AnimatorState to,
+        string ParamName,
+        bool IsIf
+    )
+    {
+        AnimatorStateTransition Transition =
+            from.AddTransition(to);
+
+        Transition.hasExitTime = false;
+        Transition.duration = 0f;
+
+        if (IsIf){
+            Transition.AddCondition(
+                AnimatorConditionMode.If,
+                0,
+                ParamName
+            );
+        }else{
+            Transition.AddCondition(
+                AnimatorConditionMode.IfNot,
+                0,
+                ParamName
+            );
+        }
+
+        return Transition;
+    }
+
     public string connectAnim(
         AvatarData  data,
         string      LayerName,
@@ -253,30 +303,10 @@ public class ToggleMaker
         }
 
         // Off → On
-        AnimatorStateTransition onTransition =
-            offState.AddTransition(onState);
-
-        onTransition.hasExitTime = false;
-        onTransition.duration = 0f;
-
-        onTransition.AddCondition(
-            AnimatorConditionMode.If,
-            0,
-            ParamName
-        );
+        AnimatorStateTransition onTransition = NewToggleTransitionMaker(offState, onState, ParamName, true);
 
         // On → Off
-        AnimatorStateTransition offTransition =
-            onState.AddTransition(offState);
-
-        offTransition.hasExitTime = false;
-        offTransition.duration = 0f;
-
-        offTransition.AddCondition(
-            AnimatorConditionMode.IfNot,
-            0,
-            ParamName
-        );
+        AnimatorStateTransition offTransition = NewToggleTransitionMaker(onState, offState, ParamName, false);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -315,10 +345,8 @@ public class ToggleMaker
 
         control.name = controlName;
 
-        // Toggleタイプにする
         control.type = VRCExpressionsMenu.Control.ControlType.Toggle;
 
-        // 操作するParameterを指定
         control.parameter = new VRCExpressionsMenu.Control.Parameter
         {
             name = parameterName
@@ -372,7 +400,7 @@ public class ToggleMaker
         foreach (ToggleItem item in toggleItems)
         {
             if (item.isGroup){
-
+                
             }
             else
             {
