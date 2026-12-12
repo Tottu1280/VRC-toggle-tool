@@ -42,7 +42,8 @@ public class VRCToggleToolGUI : EditorWindow
             isGroup     = true,
             selected    = false,
             children    = selectedItems,
-            isExpanded  = true
+            isExpanded  = true,
+            targetMenu  = selectedItems[0].targetMenu
         };
 
         foreach (ToggleItem item in selectedItems)

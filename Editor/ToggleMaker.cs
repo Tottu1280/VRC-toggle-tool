@@ -9,27 +9,25 @@ using ToggleMakerClass;
 
 public class ToggleMaker
 {
+    public string folderPath;
+
     private string GetSavePath(GameObject targetObject)
     {
-        // Prefabの元ファイルのパスを取得
         string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(
             targetObject
         );
 
-        // PrefabでなければAsset自体のパスを取得
         if (string.IsNullOrEmpty(path))
         {
             path = AssetDatabase.GetAssetPath(targetObject);
         }
 
-        // パスが取得できなかった場合
         if (string.IsNullOrEmpty(path))
         {
             Debug.LogError("保存先のファイルが見つかりません");
             return null;
         }
 
-        // ファイル名を除いてフォルダパスだけ取得
         return System.IO.Path.GetDirectoryName(path);
     }
 
@@ -38,11 +36,9 @@ public class ToggleMaker
         T           asset,
         GameObject  targetObject,
         string      NewFolderName,
-        string      FileFormat 
+        string      FileFormat
     ) where T : UnityEngine.Object
     {
-        string folderPath = GetSavePath(targetObject);
-
         if (folderPath == null) 
             return;
 
@@ -65,7 +61,7 @@ public class ToggleMaker
         AssetDatabase.Refresh();
     }
 
-    public string GetPropertyName(
+    public string GetShapekeyPropertyName(
         ToggleItem item
     )
     {
@@ -90,7 +86,7 @@ public class ToggleMaker
         clip.name                       = item.name;
         clip.frameRate                  = 60f;
 
-        string          propertyName    = GetPropertyName(item);
+        string          propertyName    = GetShapekeyPropertyName(item);
         AnimationCurve  curve           = new AnimationCurve();
 
         int     KeyVal      = 0;
@@ -134,10 +130,64 @@ public class ToggleMaker
         return clip;
     }
 
+    public AnimationClip CreateClipInt(
+        ToggleItem    item,
+        ToggleItem    TargetItem,
+        GameObject    targetObject
+    )
+    {
+        AnimationClip   clip            = new AnimationClip();
+        clip.name                       = item.name;
+        clip.frameRate                  = 60f;
+
+        foreach (ToggleItem child in item.children)
+        {
+            string propertyName = GetShapekeyPropertyName(child);
+            AnimationCurve curve = new AnimationCurve();
+
+            if (child == TargetItem){
+                curve.AddKey(0f, 100);
+            }else{
+                curve.AddKey(0f, 0);
+            }
+
+            string path = AnimationUtility.CalculateTransformPath(
+                child.targetMesh.transform,
+                child.targetMesh.transform.root
+            );
+
+            EditorCurveBinding binding =
+                EditorCurveBinding.FloatCurve(
+                    path,
+                    typeof(SkinnedMeshRenderer),
+                    propertyName
+                );
+
+            AnimationUtility.SetEditorCurve(
+                clip,
+                binding,
+                curve
+            );
+        }
+
+        string fileName;
+
+        if (TargetItem == null){
+            fileName = item.name + "_Neutral";
+        }else{
+            fileName = item.name + "_" + TargetItem.name;
+        }
+
+        SaveAssetOnAvatarFolder(fileName, clip, targetObject, "ToggleAnimations", ".anim");
+
+        return clip;
+    }
+
     public void AddAnimationToFX(
         AvatarData data,
         AnimationClip clip,
-        string LayerName
+        string LayerName,
+        bool IsDefaultState
     )
     {
         AnimatorController controller = data.fxLayer;
@@ -192,8 +242,9 @@ public class ToggleMaker
         state.motion = clip;
         state.writeDefaultValues = false;
 
-        // デフォルトStateに設定
-        stateMachine.defaultState = state;
+        if (IsDefaultState){
+            stateMachine.defaultState = state;
+        }
 
         // Layerの変更を反映
         controllerLayers[layerIndex] = targetLayer;
@@ -248,6 +299,28 @@ public class ToggleMaker
         return Transition;
     }
 
+    public AnimatorStateTransition NewToggleTransitionMakerInt(
+        AnimatorStateMachine stateMachine,
+        AnimatorState TargetState,
+        string ParamName,
+        int TransitionNum
+    )
+    {
+        AnimatorStateTransition Transition =
+            stateMachine.AddAnyStateTransition(TargetState);
+
+        Transition.hasExitTime = false;
+        Transition.duration = 0f;
+
+        Transition.AddCondition(
+            AnimatorConditionMode.Equals,
+            TransitionNum,
+            ParamName
+        );
+
+        return Transition;
+    }
+
     public string connectAnim(
         AvatarData  data,
         string      LayerName,
@@ -288,12 +361,10 @@ public class ToggleMaker
 
         string ParamName = ConvertParameterName(LayerName);
 
-        // Bool Parameterが存在するか確認
         bool parameterExists = controller.parameters.Any(
             p => p.name == ParamName
         );
 
-        // 存在しなければ追加
         if (!parameterExists)
         {
             controller.AddParameter(
@@ -302,11 +373,77 @@ public class ToggleMaker
             );
         }
 
-        // Off → On
         AnimatorStateTransition onTransition = NewToggleTransitionMaker(offState, onState, ParamName, true);
 
-        // On → Off
         AnimatorStateTransition offTransition = NewToggleTransitionMaker(onState, offState, ParamName, false);
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+
+        return ParamName;
+    }
+
+    public string connectAnimInt(
+        AvatarData  data,
+        string      LayerName,
+        string      NeutralName,
+        List<AnimationClip> OnClips
+    )
+    {
+        AnimatorController controller = data.fxLayer;
+
+        AnimatorControllerLayer targetLayer =
+            controller.layers.FirstOrDefault(
+                layer => layer.name == LayerName
+            );
+
+        if (targetLayer == null)
+        {
+            Debug.LogError("Layerが見つかりません");
+            return null;
+        }
+
+        AnimatorStateMachine stateMachine =
+            targetLayer.stateMachine;
+
+        AnimatorState NeutralState = stateMachine.states
+            .Select(s => s.state)
+            .FirstOrDefault(s => s.motion != null && s.motion.name == NeutralName);
+
+        List<AnimatorState> OnStates = new List<AnimatorState>();
+
+        foreach (AnimationClip clip in OnClips){
+            AnimatorState OnState = stateMachine.states
+            .Select(s => s.state)
+            .FirstOrDefault(s => s.motion != null && s.motion.name == clip.name);
+
+            OnStates.Add(OnState);
+        }
+
+        if (NeutralState == null) return null;
+
+        string ParamName = ConvertParameterName(LayerName);
+
+        bool parameterExists = controller.parameters.Any(
+            p => p.name == ParamName
+        );
+
+        if (!parameterExists)
+        {
+            controller.AddParameter(
+                ParamName,
+                AnimatorControllerParameterType.Int
+            );
+        }
+
+        AnimatorStateTransition NeutralTransition = NewToggleTransitionMakerInt(stateMachine, NeutralState,ParamName, 0);
+
+        int ChangeStateNum = 1;
+
+        foreach (AnimatorState state in OnStates){
+            AnimatorStateTransition Transition = NewToggleTransitionMakerInt(stateMachine, state,ParamName, ChangeStateNum);
+            ChangeStateNum += 1;
+        }
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -317,7 +454,8 @@ public class ToggleMaker
     public void AddMenuToggle(
         VRCExpressionsMenu  menu,
         string              controlName,
-        string              parameterName
+        string              parameterName,
+        int                 controlNum
     )
     {
         if (menu == null)
@@ -352,6 +490,8 @@ public class ToggleMaker
             name = parameterName
         };
 
+        control.value = controlNum;
+
         menu.controls.Add(control);
 
         EditorUtility.SetDirty(menu);
@@ -360,7 +500,8 @@ public class ToggleMaker
 
     public void AddExpressionParameter(
         VRCExpressionParameters     param,
-        string                      parameterName
+        string                      parameterName,
+        bool                        IsBool
     )
     {
         if (param == null)
@@ -378,14 +519,25 @@ public class ToggleMaker
         List<VRCExpressionParameters.Parameter> parameters =
             param.parameters.ToList();
 
-        parameters.Add(new VRCExpressionParameters.Parameter
-        {
-            name = parameterName,
-            valueType = VRCExpressionParameters.ValueType.Bool,
-            defaultValue = 0,
-            saved = false,
-            networkSynced = true
-        });
+        if (IsBool){
+            parameters.Add(new VRCExpressionParameters.Parameter
+                {
+                    name = parameterName,
+                    valueType = VRCExpressionParameters.ValueType.Bool,
+                    defaultValue = 0,
+                    saved = false,
+                    networkSynced = true
+                });
+        }else{
+            parameters.Add(new VRCExpressionParameters.Parameter
+                {
+                    name = parameterName,
+                    valueType = VRCExpressionParameters.ValueType.Int,
+                    defaultValue = 0,
+                    saved = false,
+                    networkSynced = true
+                });
+        }
 
         param.parameters = parameters.ToArray();
 
@@ -393,13 +545,55 @@ public class ToggleMaker
         AssetDatabase.SaveAssets();
     }
 
+    public void DeleteAllAnimationClips(string folderPath)
+    {
+        string[] guids = AssetDatabase.FindAssets(
+            "t:AnimationClip",
+            new[] { folderPath }
+        );
+
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+
+            AssetDatabase.DeleteAsset(path);
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+    }
+
     public void Process(AvatarData data)
     {
         List<ToggleItem> toggleItems = data.toggleItems;
 
+        folderPath = GetSavePath(data.targetObject);
+
+        DeleteAllAnimationClips(folderPath + "/ToggleAnimations");
+
         foreach (ToggleItem item in toggleItems)
         {
             if (item.isGroup){
+                AnimationClip Neutral = CreateClipInt(item, null, data.targetObject);
+                AddAnimationToFX(data, Neutral, item.name, true);
+
+                List<AnimationClip> OnToggles = new List<AnimationClip>();
+
+                foreach(ToggleItem child in item.children){
+                    AnimationClip NewClip = CreateClipInt(item, child, data.targetObject);
+                    AddAnimationToFX(data, NewClip, item.name, false);
+                    OnToggles.Add(NewClip);
+                }
+
+                string ParamName = connectAnimInt(data, item.name, Neutral.name, OnToggles);
+
+                AddExpressionParameter(data.parameters, ParamName, false);
+
+                int controlNum = 1;
+                foreach(ToggleItem child in item.children){
+                    AddMenuToggle(item.targetMenu, child.name, ParamName, controlNum);
+                    controlNum += 1;
+                }
                 
             }
             else
@@ -407,13 +601,13 @@ public class ToggleMaker
                 AnimationClip OnAnim = CreateClip(item, data.targetObject,true);
                 AnimationClip OffAnim = CreateClip(item, data.targetObject,false);
 
-                AddAnimationToFX(data, OnAnim, item.name);
-                AddAnimationToFX(data, OffAnim, item.name);
+                AddAnimationToFX(data, OnAnim, item.name, false);
+                AddAnimationToFX(data, OffAnim, item.name, true);
 
                 string ParamName = connectAnim(data, item.name, OffAnim.name, OnAnim.name);
 
-                AddExpressionParameter(data.parameters, ParamName);
-                AddMenuToggle(item.targetMenu, item.name, ParamName);
+                AddExpressionParameter(data.parameters, ParamName, true);
+                AddMenuToggle(item.targetMenu, item.name, ParamName, 1);
             }
         }
     }
