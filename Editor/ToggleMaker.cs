@@ -114,8 +114,6 @@ public class ToggleMaker
         return clip;
     }
 
-
-
     public void AddAnimationToFX(
         AvatarData data,
         AnimationClip clip,
@@ -201,10 +199,10 @@ public class ToggleMaker
     }
 
     public string connectAnim(
-        AvatarData data,
-        string LayerName,
-        string offName,
-        string onName
+        AvatarData  data,
+        string      LayerName,
+        string      offName,
+        string      onName
     )
     {
         AnimatorController controller = data.fxLayer;
@@ -286,6 +284,87 @@ public class ToggleMaker
         return ParamName;
     }
 
+    public void AddMenuToggle(
+        VRCExpressionsMenu  menu,
+        string              controlName,
+        string              parameterName
+    )
+    {
+        if (menu == null)
+        {
+            Debug.LogError("Expression Menuが見つかりません");
+            return;
+        }
+
+        // 1メニューにつき最大8個
+        if (menu.controls.Count >= 8)
+        {
+            Debug.LogError("Expression MenuのControlが上限に達しています");
+            return;
+        }
+
+        // 同名Controlがあれば追加しない
+        if (menu.controls.Any(c => c.name == controlName))
+        {
+            Debug.LogWarning("同名のControlが既に存在します");
+            return;
+        }
+
+        VRCExpressionsMenu.Control control =
+            new VRCExpressionsMenu.Control();
+
+        control.name = controlName;
+
+        // Toggleタイプにする
+        control.type = VRCExpressionsMenu.Control.ControlType.Toggle;
+
+        // 操作するParameterを指定
+        control.parameter = new VRCExpressionsMenu.Control.Parameter
+        {
+            name = parameterName
+        };
+
+        menu.controls.Add(control);
+
+        EditorUtility.SetDirty(menu);
+        AssetDatabase.SaveAssets();
+    }
+
+    public void AddExpressionParameter(
+        VRCExpressionParameters     param,
+        string                      parameterName
+    )
+    {
+        if (param == null)
+        {
+            Debug.LogError("Expression Parametersが見つかりません");
+            return;
+        }
+
+        // 既に存在するか確認
+        if (param.parameters.Any(p => p.name == parameterName))
+        {
+            return;
+        }
+
+        List<VRCExpressionParameters.Parameter> parameters =
+            param.parameters.ToList();
+
+        parameters.Add(new VRCExpressionParameters.Parameter
+        {
+            name = parameterName,
+            valueType = VRCExpressionParameters.ValueType.Bool,
+            defaultValue = 0,
+            saved = false,
+            networkSynced = true
+        });
+
+        param.parameters = parameters.ToArray();
+
+        EditorUtility.SetDirty(param);
+        AssetDatabase.SaveAssets();
+    }
+
     public void Process(AvatarData data)
     {
         List<ToggleItem> toggleItems = data.toggleItems;
@@ -304,6 +383,9 @@ public class ToggleMaker
                 AddAnimationToFX(data, OffAnim, item.name);
 
                 string ParamName = connectAnim(data, item.name, OffAnim.name, OnAnim.name);
+
+                AddExpressionParameter(data.parameters, ParamName);
+                AddMenuToggle(item.targetMenu, item.name, ParamName);
             }
         }
     }

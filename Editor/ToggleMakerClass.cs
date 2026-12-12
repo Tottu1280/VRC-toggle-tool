@@ -5,7 +5,6 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Linq;
 using System.Collections.Generic;
-using ToggleMakerClass;
 
 namespace ToggleMakerClass
 {
