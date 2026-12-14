@@ -1,0 +1,3 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:ListView fixed-item-height="20" show-alternating-row-backgrounds="ContentOnly" show-border="true" reorderable="true" reorder-mode="Animated" name="ToggleList" header-title="Toggles" virtualization-method="FixedHeight" show-bound-collection-size="false" show-add-remove-footer="true" show-foldout-header="false" horizontal-scrolling="false" style="flex-shrink: 0; -unity-text-align: middle-left; margin-right: -1px; margin-left: -1px;" />
+</ui:UXML>

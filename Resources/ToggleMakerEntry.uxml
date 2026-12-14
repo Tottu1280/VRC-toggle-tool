@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:Label tabindex="-1" text="Toggle Detail" parse-escape-sequences="true" display-tooltip-when-elided="true" style="-unity-font-style: bold;" />
+    <ui:VisualElement style="flex-shrink: 0; margin-top: 8px; background-color: rgba(255, 255, 255, 0.1); border-left-color: rgba(0, 0, 0, 0.5); border-right-color: rgba(0, 0, 0, 0.5); border-top-color: rgba(0, 0, 0, 0.5); border-bottom-color: rgba(0, 0, 0, 0.5); border-left-width: 1px; border-right-width: 1px; border-top-width: 1px; border-bottom-width: 1px; border-top-left-radius: 4px; border-bottom-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; padding-left: 2px; padding-right: 2px; padding-top: 2px; padding-bottom: 2px; display: flex;">
+        <ui:VisualElement style="flex-grow: 1;">
+            <ui:TextField picking-mode="Ignore" label="Name" value="Toggle Name" name="ToggleNameEntry" style="justify-content: flex-start; align-self: stretch; align-items: center;" />
+            <ui:VisualElement name="TargetMenuSelectorCanvas" style="flex-grow: 1; flex-direction: column; align-self: stretch; align-items: stretch; justify-content: center; margin-top: 2px; margin-bottom: 2px;" />
+            <ui:VisualElement style="flex-grow: 0; flex-direction: row; align-self: stretch; height: auto; align-items: flex-start; justify-content: flex-start; flex-basis: auto; -unity-text-outline-color: rgba(0, 0, 0, 0); background-color: rgba(255, 0, 0, 0);">
+                <ui:VisualElement style="flex-grow: 1; flex-basis: 0; min-width: 0;">
+                    <uie:ObjectField label="Target Mesh" name="ObjectField" type="UnityEngine.SkinnedMeshRenderer, UnityEngine.CoreModule" style="flex-grow: 1; flex-shrink: 1; align-items: center; margin-top: 2px;" />
+                </ui:VisualElement>
+                <ui:VisualElement name="MeshSelectBox" style="flex-grow: 1; flex-basis: 0; min-width: 0; justify-content: space-around; align-items: stretch; align-self: stretch;" />
+            </ui:VisualElement>
+            <ui:SliderInt label="Off Value" high-value="100" name="OffSlider" show-input-field="true" />
+            <ui:SliderInt label="On Value" high-value="100" name="OnSlider" inverted="false" show-input-field="true" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

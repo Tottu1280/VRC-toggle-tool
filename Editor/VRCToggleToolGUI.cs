@@ -1,15 +1,23 @@
 using UnityEngine;
 using UnityEditor;
+using UnityEngine.UIElements;
+using UnityEditor.UIElements;
 using UnityEditor.Animations;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using ToggleMakerClass;
-
 
 public class VRCToggleToolGUI : EditorWindow
 {
+    private VisualTreeAsset ListMainUXML;
+    private VisualTreeAsset ListHeaderUXML;
+    private VisualTreeAsset ListContentsUXML;
+    private VisualTreeAsset ListEntryUXML;
+    private VisualTreeAsset ToggleGUIBaseUXML;
+    private VisualTreeAsset GroupEntryUXML;
+
     private ToggleMaker processor = new ToggleMaker();
 
     private bool                        ObjSelected     = false;
@@ -26,70 +34,99 @@ public class VRCToggleToolGUI : EditorWindow
 
     private const int MaxSlots = 256;
 
-    private void GroupSelected()
+    private ListView MainlistView;
+    private ListView GrouplistView;
+
+    private VisualElement Base;
+    private VisualElement mainContainer;
+    private VisualElement MainListContainer;
+    private VisualElement GroupHeaderContainer;
+    private VisualElement groupListContainer;
+    private VisualElement detailContainer;
+
+    private Button          GroupingButton;
+
+    private Component[] lastComponents;
+
+    private VRCAvatarDescriptor lastAvatar;
+
+    private VRCExpressionParameters lastParameters;
+    private VRCExpressionsMenu lastMenu;
+    private AnimatorController lastFX;
+
+    private bool hasAvatarSnapshot = false;
+
+    private ToggleItem selectedToggleItem;
+    
+    [MenuItem("Tools/VRC Toggle Tool")]
+    public static void Open()
     {
-        List<ToggleItem> selectedItems =
-            avatardata.toggleItems.FindAll(item => item.selected && !item.isGroup);
-
-        if (selectedItems.Count < 2)
-            return;
-
-        int insertIndex = avatardata.toggleItems.IndexOf(selectedItems[0]);
-
-        ToggleItem group = new ToggleItem
-        {
-            name        = "Group",
-            isGroup     = true,
-            selected    = false,
-            children    = selectedItems,
-            isExpanded  = true,
-            targetMenu  = selectedItems[0].targetMenu
-        };
-
-        foreach (ToggleItem item in selectedItems)
-        {
-            avatardata.toggleItems.Remove(item);
-        }
-
-        avatardata.toggleItems.Insert(insertIndex, group);
+        GetWindow<VRCToggleToolGUI>("VRC Toggle Tool");
     }
 
-    private void Ungroup(
-        ToggleItem  group
-        )
-    {
-        int index = avatardata.toggleItems.IndexOf(group);
-
-        if (index < 0) return;
-
-        avatardata.toggleItems.RemoveAt(index);
-
-        foreach (ToggleItem item in group.children){
-            item.selected = false;
-        }
-
-        avatardata.toggleItems.InsertRange(index, group.children);
-    }
-
-    [MenuItem("Tools/VRChat Toggle Tool")]
-
-    public static void ShowWindow()
-    {
-        GetWindow<VRCToggleToolGUI>("Toggle Tool");
-    }
-
-    private VRCAvatarDescriptor GetAvatarDescriptor()
+    private void Update()
     {
         if (avatardata.targetObject == null)
+            return;
+
+        VRCAvatarDescriptor         currentAvatar = GetAvatarDescriptor();
+
+        VRCExpressionParameters     currentParameters =
+            currentAvatar != null ? currentAvatar.expressionParameters : null;
+
+        VRCExpressionsMenu          currentMenu =
+            currentAvatar != null ? currentAvatar.expressionsMenu : null;
+
+        AnimatorController          currentFX = GetFXController(currentAvatar);
+
+        availableMenus = GetAllMenus(currentMenu);
+
+        bool descriptorChanged =
+            currentAvatar != lastAvatar ||
+            currentParameters != lastParameters ||
+            currentFX != lastFX;
+
+        if (descriptorChanged)
+        {
+            CaptureAvatarState();
+            RefreshMainUI();
+        }
+    }
+
+    private AnimatorController GetFXController(
+        VRCAvatarDescriptor avatar
+    )
+    {
+        if (avatar == null || avatar.baseAnimationLayers == null)
             return null;
 
-        return avatardata.targetObject.GetComponentInParent<VRCAvatarDescriptor>();
+        var FX = avatar.baseAnimationLayers.FirstOrDefault(
+            layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX
+        );
+
+        return FX.animatorController as AnimatorController;
+    }
+
+    private void CaptureAvatarState()
+    {
+        lastAvatar = GetAvatarDescriptor();
+
+        lastParameters = lastAvatar != null
+            ? lastAvatar.expressionParameters
+            : null;
+
+        lastMenu = lastAvatar != null
+            ? lastAvatar.expressionsMenu
+            : null;
+
+        lastFX = GetFXController(lastAvatar);
+
+        hasAvatarSnapshot = true;
     }
 
     private List<VRCExpressionsMenu> GetAllMenus(
         VRCExpressionsMenu  root
-        )
-    {
+    ){
         List<VRCExpressionsMenu>    result  = new List<VRCExpressionsMenu>();
         HashSet<VRCExpressionsMenu> visited = new HashSet<VRCExpressionsMenu>();
 
@@ -120,418 +157,755 @@ public class VRCToggleToolGUI : EditorWindow
         return result;
     }
 
-    private void ExpressionSelector(
-        ToggleItem  item
+    private VRCAvatarDescriptor GetAvatarDescriptor()
+    {
+        if (avatardata.targetObject == null)
+            return null;
+
+        return avatardata.targetObject.GetComponentInParent<VRCAvatarDescriptor>();
+    }
+
+    private void Grouping()
+    {
+        List<ToggleItem> selectedItems =
+            avatardata.toggleItems.FindAll(
+                item => item.selected && !item.isGroup
+            );
+
+        if (selectedItems.Count < 2)
+            return;
+
+        int insertIndex = avatardata.toggleItems.IndexOf(selectedItems[0]);
+
+        ToggleItem newGroup = new ToggleItem
+        {
+            name = "Group",
+            selected = false,
+            isGroup = true,
+            isExpanded = true,
+            children = selectedItems,
+            targetMenu = selectedItems[0].targetMenu
+        };
+
+        avatardata.toggleItems.Insert(insertIndex, newGroup);
+
+        foreach (ToggleItem item in selectedItems)
+        {
+            item.selected = false;
+            avatardata.toggleItems.Remove(item);
+        }
+
+        MainlistView.RefreshItems();
+        CheckGroupOrNot(MainlistView, avatardata.toggleItems);
+        MainlistView.selectedIndex = insertIndex;
+        RefreshGroupingButton();
+    }
+
+    private void Ungroup(
+        ToggleItem  group
         )
     {
-        string[] menuNames = new[] { "None" }
-            .Concat(availableMenus.Select(m => m.name))
-            .ToArray();
+        int index = avatardata.toggleItems.IndexOf(group);
 
-        int selectedIndex = item.targetMenu == null
-            ? 0
-            : availableMenus.IndexOf(item.targetMenu) + 1;
+        if (index < 0) return;
 
-        if (selectedIndex < 0)
-            selectedIndex = 0;
+        avatardata.toggleItems.RemoveAt(index);
 
-        int newIndex = EditorGUILayout.Popup(
-            "Expression Menu",
-            selectedIndex,
-            menuNames
-        );
-
-        item.targetMenu = newIndex == 0
-            ? null
-            : availableMenus[newIndex - 1];
-    }
-
-    private void Entries(
-        ToggleItem  item, 
-        bool        grouping
-        )
-    {
-        using (new EditorGUILayout.VerticalScope())
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                Rect foldoutRect = GUILayoutUtility.GetRect(
-                    15,
-                    EditorGUIUtility.singleLineHeight,
-                    GUILayout.Width(15)
-                );
-
-                item.isExpanded = EditorGUI.Foldout(
-                    foldoutRect,
-                    item.isExpanded,
-                    GUIContent.none
-                );
-
-                if (grouping == false)
-                {
-                    item.selected = EditorGUILayout.Toggle(
-                        item.selected,
-                        GUILayout.Width(20)
-                    );
-                }
-                
-                item.name = EditorGUILayout.TextField(
-                    item.name,
-                    GUILayout.MinWidth(100)
-                );
-            }
-
-            if (item.isExpanded)
-            {
-
-                EditorGUILayout.Space(10);
-
-                // Expression Menu Selection
-                if (grouping == false)
-                {
-                    ExpressionSelector(item);
-                }
-
-                //Mesh Selection
-
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    float halfWidth = EditorGUIUtility.currentViewWidth / 2f;
-
-                    item.targetMesh = (SkinnedMeshRenderer)EditorGUILayout.ObjectField(
-                        "Target Mesh",
-                        item.targetMesh,
-                        typeof(SkinnedMeshRenderer),
-                        true,
-                        GUILayout.Width(halfWidth)
-                    );
-
-                    if (item.targetMesh != null && item.targetMesh.sharedMesh != null)
-                    {
-                        var blendShapes = Enumerable.Range(
-                            0,
-                            item.targetMesh.sharedMesh.blendShapeCount
-                        )
-                        .Select(i => item.targetMesh.sharedMesh.GetBlendShapeName(i))
-                        .ToArray();
-
-                        if (blendShapes.Length > 0)
-                        {
-                            item.selectedShapeKey = Mathf.Clamp(
-                                item.selectedShapeKey,
-                                0,
-                                blendShapes.Length - 1
-                            );
-
-                            item.selectedShapeKey = EditorGUILayout.Popup(
-                                "Shape Key",
-                                item.selectedShapeKey,
-                                blendShapes
-                            );
-                        }
-                    }
-                };
-
-                EditorGUILayout.Space(5);
-
-                item.offSlider = EditorGUILayout.IntSlider(
-                    "Off",
-                    item.offSlider,
-                    0,
-                    100
-                );
-
-                item.onSlider = EditorGUILayout.IntSlider(
-                    "On",
-                    item.onSlider,
-                    0,
-                    100
-                );
-
-                EditorGUILayout.Space(10);
-            }
+        foreach (ToggleItem item in group.children){
+            item.selected = false;
         }
+
+        avatardata.toggleItems.InsertRange(index, group.children);
+
+        GroupHeaderContainer.Clear();
+        groupListContainer.Clear();
+        MainlistView.RefreshItems();
     }
 
-    private bool CheckAndDisplay(
-        string  label, 
-        Object  target
+    private void UpdateListHeight(
+        ListView Target
     )
     {
-        if (target != null)
-        {
-            EditorGUILayout.LabelField(label, target.name);
-            return true;
-        }
+        if (Target == null)
+            return;
 
-        return false;
+        Target.style.height = StyleKeyword.Auto;
     }
 
-    private void GroupEntries(
-        ToggleItem item
+    private void CheckGroupOrNot(
+        ListView TargetListView,
+        List<ToggleItem> TargetToggleItem
     )
     {
-        // Group Header
-        using (new EditorGUILayout.HorizontalScope())
+        if (detailContainer != null)
+            detailContainer.Clear();
+
+        if (TargetListView == MainlistView)
         {
-            Rect foldoutRect = GUILayoutUtility.GetRect(
-                15,
-                EditorGUIUtility.singleLineHeight,
-                GUILayout.Width(15)
-            );
-
-            item.isExpanded = EditorGUI.Foldout(
-                foldoutRect,
-                item.isExpanded,
-                GUIContent.none
-            );
-
-            item.name = EditorGUILayout.TextField(
-                item.name,
-                GUILayout.MinWidth(100)
-            );
-
-            GUILayout.FlexibleSpace();
-
-            // Ungroup
-            if (GUILayout.Button("Ungroup", GUILayout.Width(80)))
-            {
-                Ungroup(item);
-                return;
-            }
+            GroupHeaderContainer?.Clear();
+            groupListContainer?.Clear();
         }
 
-        if (item.isExpanded)
+        int index = TargetListView.selectedIndex;
+
+        if (index < 0 || index >= TargetToggleItem.Count)
         {
-            EditorGUILayout.Space(10);
-            
-            ExpressionSelector(item);
-
-            EditorGUILayout.Space(10);
-
-            // Group Contents
-            EditorGUI.indentLevel++;
-
-            foreach (ToggleItem child in item.children)
-            {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    Entries(child, true);
-                }
-                EditorGUILayout.Space(5);
-            }
-
-            EditorGUI.indentLevel--;
+            selectedToggleItem = null;
+            return;
         }
-    }
 
-    private void OnGUI()
-    {
-        GUILayout.Label("VRChat Toggle Tool", EditorStyles.boldLabel);
+        ToggleItem selectedItem = TargetToggleItem[index];
 
-        EditorGUILayout.Space(10);
-
-        avatardata.targetObject = (GameObject)EditorGUILayout.ObjectField(
-            "Target Avatar",
-            avatardata.targetObject,
-            typeof(GameObject),
-            true
-        );
-
-        EditorGUILayout.Space(10);
-
-        if (avatardata.targetObject != null)
+        if (selectedItem.isGroup)
         {
-            ObjSelected = true;
-
-            EditorGUILayout.LabelField(
-                "Selected GameObject",
-                avatardata.targetObject.name
-            );
-
-            avatardata.avatar          = GetAvatarDescriptor();
-
-            if (avatardata.avatar != null)
-            {
-                DescIsThere = true;
-
-                // Expression Parameters
-                avatardata.parameters       = avatardata.avatar.expressionParameters;
-                ParamIsThere                = CheckAndDisplay("Expression Parameters", avatardata.parameters);
-
-                // Expression Menu
-                avatardata.menu             = avatardata.avatar.expressionsMenu;
-                availableMenus              = GetAllMenus(avatardata.menu);
-                MenuIsThere                 = CheckAndDisplay("Expression Menu", avatardata.menu);
-
-                // FX Menu
-
-                var FX          = avatardata.avatar.baseAnimationLayers.FirstOrDefault(
-                    layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX
-                );
-                avatardata.fxLayer = FX.animatorController as AnimatorController;
-                FxIsThere                   = CheckAndDisplay("FX Controller", avatardata.fxLayer);
-
-                if (avatardata.parameters != null && avatardata.menu != null && avatardata.fxLayer != null){
-                    EditorGUILayout.Space(15);
-
-                    EditorGUILayout.LabelField("Toggle Settings", EditorStyles.boldLabel);
-
-                    using (new EditorGUILayout.HorizontalScope())
-                    {
-                        if (GUILayout.Button("Select All", GUILayout.Height(25)))
-                        {
-                            foreach (ToggleItem item in avatardata.toggleItems)
-                            {
-                                if (item.isGroup == true ) continue;
-                                item.selected = true;
-                            }
-                        }
-                        if (GUILayout.Button("Deselect All", GUILayout.Height(25)))
-                        {
-                            foreach (ToggleItem item in avatardata.toggleItems)
-                            {
-                                if (item.isGroup == true ) continue;
-                                item.selected = false;
-                            }
-                        }
-
-                        GUILayout.FlexibleSpace();
-
-                        // Group Selected
-                        GUI.enabled = avatardata.toggleItems.FindAll(
-                            item => item.selected && !item.isGroup
-                        ).Count >= 2;
-
-                        if (GUILayout.Button("Group Selected", GUILayout.Height(25)))
-                        {
-                            GroupSelected();
-                        }
-
-                        // Add
-                        GUI.enabled = avatardata.toggleItems.Count < MaxSlots;
-
-                        if (GUILayout.Button("+", GUILayout.Width(40), GUILayout.Height(25)))
-                        {
-                            ToggleItem newItem;
-
-                            if (avatardata.toggleItems.Count > 0)
-                            {
-                                ToggleItem lastItem = avatardata.toggleItems[avatardata.toggleItems.Count - 1];
-
-                                newItem = new ToggleItem
-                                {
-                                    name = $"Toggle {avatardata.toggleItems.Count + 1}",
-                                    selected = false,
-                                    isGroup = false,
-
-                                    targetMenu = lastItem.targetMenu,
-                                    targetMesh = lastItem.targetMesh,
-                                    selectedShapeKey = lastItem.selectedShapeKey,
-                                    offSlider = lastItem.offSlider,
-                                    onSlider = lastItem.onSlider,
-                                    isExpanded = false
-                                };
-                            }
-                            else
-                            {
-                                newItem = new ToggleItem
-                                {
-                                    name        = "Toggle 1",
-                                    selected    = false,
-                                    isGroup     = false,
-                                    isExpanded  = true
-                                };
-                            }
-
-                            avatardata.toggleItems.Add(newItem);
-                        }
-
-                        // Remove
-                        GUI.enabled = avatardata.toggleItems.Count > 0;
-
-                        if (GUILayout.Button("-", GUILayout.Width(40), GUILayout.Height(25)))
-                        {
-                            avatardata.toggleItems.RemoveAt(avatardata.toggleItems.Count - 1);
-                        }
-
-                        GUI.enabled = true;
-                    }
-                    
-                    scrollPosition = EditorGUILayout.BeginScrollView(
-                        scrollPosition
-                    );
-                    
-                    foreach (ToggleItem item in avatardata.toggleItems)
-                    {
-                        using (new EditorGUILayout.VerticalScope("box"))
-                        {
-                            if (item.isGroup)
-                            {
-                                GroupEntries(item);
-                            }
-                            else
-                            {   
-                                Entries(item, false);
-                            }
-                        }
-                        EditorGUILayout.Space(5);
-                    }
-                    EditorGUILayout.EndScrollView();
-                }
-
-            }
-            else
-            {
-                DescIsThere = false;
-            }
+            ShowGroupHeaderAndList(selectedItem);
         }
         else
         {
-            ObjSelected = false;
-        }
-        
-        // Error Messages
-        if (ObjSelected == false){
-            EditorGUILayout.HelpBox(
-                "Select an Avatar.",
-                MessageType.Info
+            UpdateDetails(
+                TargetListView,
+                TargetToggleItem,
+                selectedItem
             );
-        }else{
-            if(DescIsThere == false){
-                EditorGUILayout.HelpBox(
-                    "VRCAvatarDescriptor not found!",
-                    MessageType.Error
+        }
+    }
+
+    private void ShowGroupHeaderAndList(
+        ToggleItem    ToggleGroup
+    ){ 
+        //Group Header --------------------------------------------------------
+        VisualElement GroupHeader = GroupEntryUXML.Instantiate();
+        TextField GroupNameEntry = GroupHeader.Q<TextField>("ToggleNameEntry");
+        GroupNameEntry.value = ToggleGroup.name;
+
+        GroupNameEntry.RegisterValueChangedCallback(evt =>
+        {
+            ToggleGroup.name = evt.newValue;
+            MainlistView.RefreshItems();
+        });
+
+        Button UngroupButton = GroupHeader.Q<Button>("UngroupButton");
+
+        UngroupButton.clicked += () =>
+        {
+            Ungroup(ToggleGroup);
+        };
+
+        DropdownField GroupTargetMenuSelector = GroupHeader.Q<DropdownField>("TargetMenuSelector");
+
+        GroupTargetMenuSelector.choices = availableMenus
+        .Select(menu => menu.name)
+        .ToList();
+
+        GroupTargetMenuSelector.SetValueWithoutNotify(
+            ToggleGroup.targetMenu != null
+                ? ToggleGroup.targetMenu.name
+                : ""
+        );
+        
+        GroupTargetMenuSelector.RegisterValueChangedCallback(evt =>
+        {
+            ToggleGroup.targetMenu = availableMenus
+                .FirstOrDefault(menu => menu.name == evt.newValue);
+
+            MainlistView.RefreshItems();
+        });
+
+        GroupHeaderContainer.Add(GroupHeader);
+
+        //Group List ----------------------------------------------------------
+
+        VisualElement listRoot = ListMainUXML.Instantiate();
+        GrouplistView = listRoot.Q<ListView>("ToggleList");
+
+        GrouplistView.itemsSource = ToggleGroup.children;
+
+        GrouplistView.selectionType = SelectionType.Single;
+
+        GrouplistView.makeItem = () =>
+        {
+            VisualElement Content = ListContentsUXML.Instantiate();
+
+            return Content;
+        };
+
+        GrouplistView.bindItem = (element, index) =>
+        {
+            ToggleItem item = ToggleGroup.children[index];
+
+            Label label = element.Q<Label>("NameLabel");
+
+            label.text = item.name;
+        };
+
+
+        GrouplistView.selectionChanged += selected =>
+        {
+            selectedToggleItem = selected
+                .OfType<ToggleItem>()
+                .FirstOrDefault();
+
+            CheckGroupOrNot(
+                GrouplistView,
+                ToggleGroup.children
+            );
+        };
+
+        GrouplistView.itemIndexChanged += (oldIndex, newIndex) =>
+        {
+            if (selectedToggleItem == null)
+                return;
+
+            GrouplistView.schedule.Execute(() =>
+            {
+                int index = ToggleGroup.children.IndexOf(selectedToggleItem);
+
+                if (index >= 0)
+                {
+                    GrouplistView.SetSelection(index);
+                }
+
+                CheckGroupOrNot(
+                    GrouplistView,
+                    ToggleGroup.children
                 );
-            }else{
-                if (ParamIsThere == false){
-                    EditorGUILayout.HelpBox(
-                        "Expression Parameters not assigned.",
-                        MessageType.Error
-                    );
+            });
+        };
+
+        GrouplistView.itemsAdded += indices =>
+        {
+            ToggleItem lastItem = ToggleGroup.children
+                .Where((item, index) => !indices.Contains(index))
+                .LastOrDefault(item => item != null);
+
+            foreach (int index in indices)
+            {
+                ToggleGroup.children[index] = new ToggleItem
+                {
+                    name = $"Toggle {index + 1}",
+                    selected = false,
+                    isGroup = false,
+
+                    targetMenu = lastItem?.targetMenu,
+                    targetMesh = lastItem?.targetMesh,
+                    selectedShapeKey = lastItem?.selectedShapeKey,
+                    offSlider = lastItem?.offSlider ?? 0,
+                    onSlider = lastItem?.onSlider ?? 100,
+
+                    isExpanded = false
+                };
+            }
+
+            GrouplistView.RefreshItems();
+
+            if (indices.Any())
+                GrouplistView.selectedIndex = indices.Last();
+
+            GrouplistView.schedule.Execute(() =>
+            {
+                UpdateListHeight(GrouplistView);
+            });
+        };
+        
+        GrouplistView.itemsRemoved += indices =>
+        {
+            MainlistView.schedule.Execute(() =>
+            {
+                if (ToggleGroup.children.Count == 0)
+                {
+                    Ungroup(ToggleGroup);
+                    return;
                 }
-                if (MenuIsThere == false){
-                    EditorGUILayout.HelpBox(
-                        "Expression Menu not assigned.",
-                        MessageType.Error
-                    );
-                }
-                if (FxIsThere == false){
-                    EditorGUILayout.HelpBox(
-                        "Fx Controller not assigned.",
-                        MessageType.Error
-                    );
-                }
-            } 
+
+                CheckGroupOrNot(
+                    GrouplistView,
+                    ToggleGroup.children
+                );
+
+                UpdateListHeight(GrouplistView);
+            });
+        };
+        groupListContainer.Add(GrouplistView);
+
+        UpdateListHeight(GrouplistView);
+        CheckGroupOrNot(GrouplistView, ToggleGroup.children);
+    }
+
+    private void UpdateDetails(
+        ListView            TargetListView,
+        List<ToggleItem>    TargetToggleItem,
+        ToggleItem          selectedItem
+        )
+    {
+        VisualElement ListEntry = ListEntryUXML.Instantiate();
+
+        TextField ToggleNameEntry = ListEntry.Q<TextField>("ToggleNameEntry");
+        ToggleNameEntry.value = selectedItem.name;
+
+        ToggleNameEntry.RegisterValueChangedCallback(evt =>
+        {
+            selectedItem.name = evt.newValue;
+            TargetListView.RefreshItems();
+        });
+
+        VisualElement TargetMenuSelectorCanvas = ListEntry.Q<VisualElement>("TargetMenuSelectorCanvas");
+
+        if (TargetListView == MainlistView){
+
+            DropdownField targetMenuSelector = new DropdownField();
+            targetMenuSelector.label = "Menu";
+
+            targetMenuSelector.choices = availableMenus
+            .Select(menu => menu.name)
+            .ToList();
+
+            targetMenuSelector.SetValueWithoutNotify(
+                selectedItem.targetMenu != null
+                    ? selectedItem.targetMenu.name
+                    : ""
+            );
+            
+            targetMenuSelector.RegisterValueChangedCallback(evt =>
+            {
+                selectedItem.targetMenu = availableMenus
+                    .FirstOrDefault(menu => menu.name == evt.newValue);
+
+                TargetListView.RefreshItems();
+            });
+
+            TargetMenuSelectorCanvas.Add(targetMenuSelector);
+        }else{
+            TargetMenuSelectorCanvas.style.marginTop = 0;
+            TargetMenuSelectorCanvas.style.marginBottom = 0;
         }
 
-        EditorGUILayout.Space(15);
-        if (ObjSelected == true){
-            if (GUILayout.Button("Generate", GUILayout.Height(35)))
+        ObjectField meshSelect = ListEntry.Q<ObjectField>("ObjectField");
+        meshSelect.value = selectedItem.targetMesh;
+
+        meshSelect.RegisterValueChangedCallback(evt =>
+        {
+            selectedItem.targetMesh = evt.newValue as SkinnedMeshRenderer;
+            CheckGroupOrNot(TargetListView, TargetToggleItem);
+        });
+
+        VisualElement MeshSelectBox = ListEntry.Q<VisualElement>("MeshSelectBox");
+        if (meshSelect.value != null){
+            MeshSelectBox.Clear();
+            DropdownField ShapekeySelector = new DropdownField();
+            ShapekeySelector.label = "Shape key";
+
+            var blendShapes = Enumerable.Range(
+                0,
+                selectedItem.targetMesh.sharedMesh.blendShapeCount
+            )
+            .Select(i => selectedItem.targetMesh.sharedMesh.GetBlendShapeName(i))
+            .ToList();
+
+            ShapekeySelector.choices = blendShapes;
+
+            if (selectedItem.selectedShapeKey != null)
             {
-                processor.Process(avatardata);
+                ShapekeySelector.SetValueWithoutNotify(
+                    selectedItem.selectedShapeKey
+                );
             }
+
+            ShapekeySelector.RegisterValueChangedCallback(evt =>
+            {
+                selectedItem.selectedShapeKey = evt.newValue;
+            });
+
+            MeshSelectBox.Add(ShapekeySelector);
+        }else{
+            MeshSelectBox.Clear();
+        }
+
+        SliderInt OffSlider = ListEntry.Q<SliderInt>("OffSlider");
+        OffSlider.value = selectedItem.offSlider;
+
+        OffSlider.RegisterValueChangedCallback(evt =>
+        {
+            selectedItem.offSlider = evt.newValue;
+        });
+
+        SliderInt OnSlider = ListEntry.Q<SliderInt>("OnSlider");
+        OnSlider.value = selectedItem.onSlider;
+
+        OnSlider.RegisterValueChangedCallback(evt =>
+        {
+            selectedItem.onSlider = evt.newValue;
+        });
+
+        detailContainer.Add(ListEntry);
+    }
+
+    private void RefreshGroupingButton(){
+        bool CheckCountMoreThanTwo = 
+            avatardata.toggleItems.FindAll(
+                item => item.selected && !item.isGroup
+            ).Count >= 2;
+        GroupingButton.SetEnabled(CheckCountMoreThanTwo);
+    }
+
+    private void RefreshMainUI()
+    {
+
+        MainListContainer = Base.Q<VisualElement>("MainListContainer");
+        GroupHeaderContainer = Base.Q<VisualElement>("GroupHeaderContainer");
+        groupListContainer = Base.Q<VisualElement>("groupListContainer");
+        detailContainer = Base.Q<VisualElement>("DetailContainer");
+
+        MainListContainer.Clear();
+        GroupHeaderContainer.Clear();
+        groupListContainer.Clear();
+        detailContainer.Clear();
+
+        if (!ObjSelected)
+        {
+            MainListContainer.Add(new HelpBox(
+                "アバターを選択してください。",
+                HelpBoxMessageType.Info
+            ));
+            return;
+        }
+
+        avatardata.avatar = GetAvatarDescriptor();
+        DescIsThere = avatardata.avatar != null;
+
+        if (!DescIsThere)
+        {
+            MainListContainer.Add(new HelpBox(
+                "Avatar Descriptorがありません。",
+                HelpBoxMessageType.Error
+            ));
+            return;
+        }
+
+        // ---------------------------------------------------------
+
+        avatardata.parameters       = avatardata.avatar.expressionParameters;
+        ParamIsThere                = avatardata.parameters != null;
+
+        if (!ParamIsThere)
+        {
+            MainListContainer.Add(new HelpBox(
+                "Parametersがありません。",
+                HelpBoxMessageType.Error
+            ));
+        }
+
+        avatardata.menu             = avatardata.avatar.expressionsMenu;
+        MenuIsThere                 = avatardata.menu != null;
+
+        if (!MenuIsThere)
+        {
+            MainListContainer.Add(new HelpBox(
+                "Menuがありません。",
+                HelpBoxMessageType.Error
+            ));
+        }
+
+        var FX  = avatardata.avatar.baseAnimationLayers.FirstOrDefault(
+            layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX
+        );
+        avatardata.fxLayer = FX.animatorController as AnimatorController;
+        FxIsThere                   = avatardata.fxLayer != null;
+
+        if (!FxIsThere)
+        {
+            MainListContainer.Add(new HelpBox(
+                "FX Controllerがありません。",
+                HelpBoxMessageType.Error
+            ));
+        }
+
+        if (!ParamIsThere || !MenuIsThere || !FxIsThere)
+            return;
+        
+        // List Header ---------------------------------------------------------
+
+        VisualElement listHeader = ListHeaderUXML.Instantiate();
+
+        Button SelectAllButton = listHeader.Q<Button>("SelectAllButton");
+
+        SelectAllButton.clicked += () =>
+        {
+            foreach (var item in avatardata.toggleItems)
+            {
+                if (item.selected || item.isGroup) continue;
+                item.selected = true;
+            }
+
+            MainlistView.RefreshItems();
+            RefreshGroupingButton();
+        };
+
+        Button DeSelectAllButton = listHeader.Q<Button>("DeselectAllButton");
+
+        DeSelectAllButton.clicked += () =>
+        {
+            foreach (var item in avatardata.toggleItems)
+            {
+                if (!item.selected || item.isGroup) continue;
+                item.selected = false;
+            }
+
+            MainlistView.RefreshItems();
+            RefreshGroupingButton();
+        };
+
+        MainListContainer.Add(listHeader);
+
+        GroupingButton = listHeader.Q<Button>("GroupButton");
+
+        RefreshGroupingButton();
+
+        GroupingButton.clicked += () =>
+        {
+            Grouping();
+        };
+
+        // ---------------------------------------------------------
+
+        VisualElement listRoot = ListMainUXML.Instantiate();
+
+        MainlistView = listRoot.Q<ListView>("ToggleList");
+
+        MainlistView.itemsSource = avatardata.toggleItems;
+
+        MainlistView.selectionType = SelectionType.Single;
+
+        MainlistView.makeItem = () =>
+        {
+            VisualElement Content = ListContentsUXML.Instantiate();
+
+            VisualElement MenuSelectorCanvas = Content.Q<VisualElement>("MenuSelectorCanvas");
+            DropdownField MenuSelector = new DropdownField();
+            MenuSelector.name = "MenuSelector";
+            MenuSelectorCanvas.Add(MenuSelector);
+
+            VisualElement SelectBoxCanvas = Content.Q<VisualElement>("SelectBoxCanvas");
+
+            Toggle SelectBox = new Toggle();
+            SelectBox.name = "SelectBox";
+            SelectBoxCanvas.Add(SelectBox);
+
+            SelectBox.RegisterValueChangedCallback(evt =>
+            {
+                if (SelectBox.userData is ToggleItem item)
+                {
+                    item.selected = evt.newValue;
+                    RefreshGroupingButton();
+                }
+            });
+
+            return Content;
+        };
+
+        MainlistView.bindItem = (element, index) =>
+        {
+            ToggleItem item = avatardata.toggleItems[index];
+
+            Label label = element.Q<Label>("NameLabel");
+            label.text = item.name;
+            
+            DropdownField menuSelector = element.Q<DropdownField>("MenuSelector");
+            Label GroupLabel = element.Q<Label>("GroupLabel");
+            Toggle SelectBox = element.Q<Toggle>("SelectBox");
+
+
+            if(item.isGroup){
+                GroupLabel.text = "Group";
+                SelectBox.style.display = DisplayStyle.None;
+            }else{
+                GroupLabel.text = "";
+
+                SelectBox.userData = item;
+                SelectBox.SetValueWithoutNotify(item.selected);
+
+                SelectBox.style.display = DisplayStyle.Flex;
+            }
+
+            menuSelector.choices = availableMenus
+                .Select(menu => menu.name)
+                .ToList();
+
+            menuSelector.SetValueWithoutNotify(
+                item.targetMenu != null
+                    ? item.targetMenu.name
+                    : ""
+            );
+
+            menuSelector.userData = item;
+
+            menuSelector.RegisterValueChangedCallback(evt =>
+            {
+                if (menuSelector.userData is ToggleItem targetItem)
+                {
+                    targetItem.targetMenu = availableMenus
+                        .FirstOrDefault(menu => menu.name == evt.newValue);
+                    CheckGroupOrNot(MainlistView, avatardata.toggleItems);
+                }
+            });
+        };
+
+
+        MainlistView.selectionChanged += selected =>
+        {
+            selectedToggleItem = selected
+                .OfType<ToggleItem>()
+                .FirstOrDefault();
+
+            CheckGroupOrNot(
+                MainlistView,
+                avatardata.toggleItems
+            );
+        };
+
+        MainlistView.itemIndexChanged += (oldIndex, newIndex) =>
+        {
+            if (selectedToggleItem == null)
+                return;
+
+            MainlistView.schedule.Execute(() =>
+            {
+                int index = avatardata.toggleItems.IndexOf(selectedToggleItem);
+
+                if (index >= 0)
+                {
+                    MainlistView.SetSelection(index);
+                }
+
+                CheckGroupOrNot(
+                    MainlistView,
+                    avatardata.toggleItems
+                );
+            });
+        };
+
+        MainlistView.itemsAdded += indices =>
+        {
+            ToggleItem lastItem = avatardata.toggleItems
+                .Where((item, index) => !indices.Contains(index))
+                .LastOrDefault(item => item != null);
+
+            foreach (int index in indices)
+            {
+                avatardata.toggleItems[index] = new ToggleItem
+                {
+                    name = $"Toggle {index + 1}",
+                    selected = false,
+                    isGroup = false,
+
+                    targetMenu = lastItem?.targetMenu,
+                    targetMesh = lastItem?.targetMesh,
+                    selectedShapeKey = lastItem?.selectedShapeKey,
+                    offSlider = lastItem?.offSlider ?? 0,
+                    onSlider = lastItem?.onSlider ?? 100,
+
+                    isExpanded = false
+                };
+            }
+
+            MainlistView.RefreshItems();
+
+            if (indices.Any())
+                MainlistView.selectedIndex = indices.Last();
+
+            MainlistView.schedule.Execute(() =>
+            {
+                UpdateListHeight(MainlistView);
+            });
+        };
+        
+        MainlistView.itemsRemoved += indices =>
+        {
+            CheckGroupOrNot(MainlistView, avatardata.toggleItems);
+            MainlistView.schedule.Execute(() =>
+            {
+                UpdateListHeight(MainlistView);
+            });
+        };
+
+        MainListContainer.Add(listRoot);
+
+        UpdateListHeight(MainlistView);
+        CheckGroupOrNot(MainlistView, avatardata.toggleItems);
+    }
+
+    public void CreateGUI()
+    {
+        VisualElement root = rootVisualElement;
+        root.Clear();
+
+        if (ListHeaderUXML == null)
+        {
+            ListHeaderUXML =
+                Resources.Load<VisualTreeAsset>("ToggleMakerListHeader");
+        }
+
+        if (ListMainUXML == null)
+        {
+            ListMainUXML =
+                Resources.Load<VisualTreeAsset>("ToggleMakerListMain");
+        }
+
+        if (ListContentsUXML == null)
+        {
+            ListContentsUXML =
+                Resources.Load<VisualTreeAsset>("ToggleMakerListContents");
+        }
+
+        if (ListEntryUXML == null)
+        {
+            ListEntryUXML=
+                Resources.Load<VisualTreeAsset>("ToggleMakerEntry");
+        }
+
+        if (ToggleGUIBaseUXML == null)
+        {
+            ToggleGUIBaseUXML=
+                Resources.Load<VisualTreeAsset>("ToggleMakerGUIMain");
+        }
+
+        if (GroupEntryUXML == null)
+        {
+            GroupEntryUXML=
+                Resources.Load<VisualTreeAsset>("ToggleMakerGroupEntry");
         }
         
-    }   
+
+        Base = ToggleGUIBaseUXML.Instantiate();
+        Base.style.flexGrow = 1;
+
+        ObjectField objectField = Base.Q<ObjectField>("TargetObjectField");
+
+        objectField.RegisterValueChangedCallback(evt =>
+        {
+            avatardata.targetObject = evt.newValue as GameObject;
+
+            ObjSelected = avatardata.targetObject != null;
+
+            CaptureAvatarState();
+            RefreshMainUI();
+        });
+
+        Button GenerateButton = Base.Q<Button>("GenerateButton");
+
+        GenerateButton.clicked += () =>
+        {
+            processor.Process(avatardata);
+        };
+
+        root.Add(Base);
+
+        lastAvatar = avatardata.avatar;
+
+        ObjSelected = avatardata.targetObject != null;
+
+        objectField.value = avatardata.targetObject;
+
+        CaptureAvatarState();
+        RefreshMainUI();
+    }
 }

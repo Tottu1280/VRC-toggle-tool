@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement style="flex-grow: 1;">
+        <ui:Label tabindex="-1" text="Toggle Settings" parse-escape-sequences="true" display-tooltip-when-elided="true" style="-unity-font-style: bold;" />
+        <ui:VisualElement style="flex-grow: 0; flex-basis: auto; flex-shrink: 1; align-items: auto; align-self: stretch; justify-content: space-between; flex-direction: row; -unity-text-align: upper-left; flex-wrap: nowrap;">
+            <ui:VisualElement style="flex-grow: 0; align-self: center; align-items: flex-start; flex-direction: row; flex-wrap: nowrap;">
+                <ui:Button text="Select All" parse-escape-sequences="true" display-tooltip-when-elided="true" name="SelectAllButton" style="align-items: stretch; align-self: flex-start; flex-shrink: 1;" />
+                <ui:Button text="Deselect All" parse-escape-sequences="true" display-tooltip-when-elided="true" name="DeselectAllButton" style="flex-shrink: 1;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 0; align-self: flex-start; align-items: flex-start; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end;">
+                <ui:Button text="Group Selected" parse-escape-sequences="true" display-tooltip-when-elided="true" name="GroupButton" style="align-items: stretch; align-self: flex-start; flex-grow: 0; flex-shrink: 1;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

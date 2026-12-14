@@ -1,0 +1,24 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement style="flex-grow: 1; margin-top: 5px; margin-bottom: 5px; margin-right: 10px; margin-left: 10px; justify-content: space-between; align-self: stretch; background-color: rgba(0, 0, 0, 0); min-height: 0; flex-basis: auto; flex-shrink: 1;">
+        <ui:VisualElement style="flex-grow: 1;">
+            <ui:VisualElement style="flex-grow: 0; justify-content: space-between; flex-direction: row; flex-shrink: 0;">
+                <ui:Label tabindex="-1" text="VRChat Toggle Tool" parse-escape-sequences="true" display-tooltip-when-elided="true" style="-unity-font-style: bold; font-size: 18px;" />
+                <ui:Label tabindex="-1" text="By Tottu_1280" parse-escape-sequences="true" display-tooltip-when-elided="true" style="-unity-font-style: normal; font-size: 12px; -unity-text-align: middle-right; align-self: stretch; align-items: flex-start; justify-content: flex-start; flex-grow: 1; flex-direction: column;" />
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-grow: 0; flex-direction: row; justify-content: space-between; flex-basis: auto; margin-top: 10px; margin-bottom: 10px; flex-shrink: 0;">
+                <uie:ObjectField label="Target Object" type="UnityEngine.GameObject, UnityEngine.CoreModule" name="TargetObjectField" style="flex-grow: 1; flex-shrink: 1; align-self: auto; justify-content: space-around;" />
+            </ui:VisualElement>
+            <ui:VisualElement name="mainContainer" style="flex-grow: 0; margin-top: 0; margin-left: 0; flex-shrink: 0; align-self: stretch; justify-content: space-around;">
+                <ui:VisualElement name="MainListContainer" style="flex-grow: 1;" />
+                <ui:VisualElement name="GroupContainer" style="flex-grow: 0; margin-top: 0; margin-left: 0; flex-shrink: 0; align-self: stretch; justify-content: space-around;">
+                    <ui:VisualElement name="GroupHeaderContainer" style="flex-grow: 1;" />
+                    <ui:VisualElement name="groupListContainer" style="flex-grow: 1;" />
+                </ui:VisualElement>
+                <ui:VisualElement name="DetailContainer" style="flex-grow: 1;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement style="flex-grow: 0; justify-content: flex-end; align-self: stretch; align-items: stretch; position: relative; bottom: auto; flex-shrink: 0; margin-top: 0; background-color: rgba(0, 0, 0, 0); max-height: none; min-height: auto; height: 50px;">
+            <ui:Button text="Generate!" parse-escape-sequences="true" display-tooltip-when-elided="true" name="GenerateButton" focusable="false" style="height: auto; align-self: auto; flex-grow: 1; justify-content: flex-end; margin-top: 8px;" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

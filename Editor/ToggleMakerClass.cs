@@ -17,7 +17,7 @@ namespace ToggleMakerClass
         public bool                                 selected;
         public bool                                 isGroup;
         public SkinnedMeshRenderer                  targetMesh;
-        public int                                  selectedShapeKey    = 0;
+        public string                               selectedShapeKey;
         public VRCExpressionsMenu                   targetMenu;
         public bool                                 isExpanded          = false;
 

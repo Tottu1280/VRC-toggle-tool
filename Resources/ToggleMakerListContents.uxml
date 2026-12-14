@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement name="ControlField" style="flex-direction: row; -unity-text-align: middle-left; align-items: stretch; background-color: rgba(204, 0, 0, 0);">
+        <ui:VisualElement style="flex-direction: row; flex-shrink: 1; flex-grow: 1; overflow: hidden; text-overflow: ellipsis; align-self: auto;">
+            <ui:VisualElement name="SelectBoxCanvas" style="flex-grow: 0; align-items: stretch; align-self: center; justify-content: flex-start; flex-shrink: 0;" />
+            <ui:Label tabindex="-1" text="New Control" display-tooltip-when-elided="true" name="NameLabel" parse-escape-sequences="true" style="padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0; text-overflow: ellipsis; flex-wrap: wrap; flex-shrink: 1; overflow: hidden;" />
+        </ui:VisualElement>
+        <ui:VisualElement style="flex-grow: 1; flex-direction: row; justify-content: flex-end;">
+            <ui:Label tabindex="-1" parse-escape-sequences="true" display-tooltip-when-elided="true" name="GroupLabel" />
+            <ui:VisualElement name="MenuSelectorCanvas" style="flex-grow: 0; flex-direction: row;" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

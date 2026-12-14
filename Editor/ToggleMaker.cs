@@ -65,10 +65,7 @@ public class ToggleMaker
         ToggleItem item
     )
     {
-        string shapeKeyName =
-        item.targetMesh.sharedMesh.GetBlendShapeName(
-            item.selectedShapeKey
-        );
+        string shapeKeyName = item.selectedShapeKey;
 
         string propertyName =
             "blendShape." + shapeKeyName;
