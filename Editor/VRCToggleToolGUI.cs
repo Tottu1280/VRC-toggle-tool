@@ -182,7 +182,6 @@ public class VRCToggleToolGUI : EditorWindow
             name = "Group",
             selected = false,
             isGroup = true,
-            isExpanded = true,
             children = selectedItems,
             targetMenu = selectedItems[0].targetMenu
         };
@@ -391,8 +390,6 @@ public class VRCToggleToolGUI : EditorWindow
                     selectedShapeKey = lastItem?.selectedShapeKey,
                     offSlider = lastItem?.offSlider ?? 0,
                     onSlider = lastItem?.onSlider ?? 100,
-
-                    isExpanded = false
                 };
             }
 
@@ -802,8 +799,6 @@ public class VRCToggleToolGUI : EditorWindow
                     selectedShapeKey = lastItem?.selectedShapeKey,
                     offSlider = lastItem?.offSlider ?? 0,
                     onSlider = lastItem?.onSlider ?? 100,
-
-                    isExpanded = false
                 };
             }
 

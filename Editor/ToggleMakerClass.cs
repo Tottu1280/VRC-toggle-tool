@@ -5,6 +5,7 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Linq;
 using System.Collections.Generic;
+using System;
 
 namespace ToggleMakerClass
 {
@@ -15,12 +16,11 @@ namespace ToggleMakerClass
         public int                                  offSlider           = 0;
         public int                                  onSlider            = 100;
         public bool                                 selected;
-        public bool                                 isGroup;
         public SkinnedMeshRenderer                  targetMesh;
         public string                               selectedShapeKey;
         public VRCExpressionsMenu                   targetMenu;
-        public bool                                 isExpanded          = false;
 
+        public bool                                 isGroup;
         public List<ToggleItem>                     children            = new List<ToggleItem>();
     }
 
@@ -33,5 +33,24 @@ namespace ToggleMakerClass
 
         public List<ToggleItem>                     toggleItems         = new List<ToggleItem>();
     }
+
+    //for save and load
+    [Serializable]
+    public class ToggleItemSave{
+        public string                               name;
+        public int                                  offSlider;
+        public int                                  onSlider;
+        public string                               targetMeshID;
+        public string                               selectedShapeKey;
+        public string                               targetMenuGUID;
+
+        public bool                                 isGroup;
+        public List<ToggleItemSave>                 children            = new List<ToggleItemSave>();
+    }
     
+    [Serializable]
+    public class AvatarDataSave{
+        public string                               targetObjectGUID;
+        public List<ToggleItemSave>                 toggleItemsSave     = new List<ToggleItemSave>();
+    }
 }
