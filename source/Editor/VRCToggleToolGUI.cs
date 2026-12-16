@@ -560,7 +560,7 @@ public class VRCToggleToolGUI : EditorWindow
         if (!ObjSelected)
         {
             MainListContainer.Add(new HelpBox(
-                "アバターを選択してください。",
+                "Choose your Avatar",
                 HelpBoxMessageType.Info
             ));
             return;
@@ -572,7 +572,7 @@ public class VRCToggleToolGUI : EditorWindow
         if (!DescIsThere)
         {
             MainListContainer.Add(new HelpBox(
-                "Avatar Descriptorがありません。",
+                "Avatar Descriptor does not found",
                 HelpBoxMessageType.Error
             ));
             return;
@@ -586,7 +586,7 @@ public class VRCToggleToolGUI : EditorWindow
         if (!ParamIsThere)
         {
             MainListContainer.Add(new HelpBox(
-                "Parametersがありません。",
+                "Parameters does not found",
                 HelpBoxMessageType.Error
             ));
         }
@@ -597,7 +597,7 @@ public class VRCToggleToolGUI : EditorWindow
         if (!MenuIsThere)
         {
             MainListContainer.Add(new HelpBox(
-                "Menuがありません。",
+                "Menu does not found",
                 HelpBoxMessageType.Error
             ));
         }
@@ -611,7 +611,7 @@ public class VRCToggleToolGUI : EditorWindow
         if (!FxIsThere)
         {
             MainListContainer.Add(new HelpBox(
-                "FX Controllerがありません。",
+                "FX Controller does not found",
                 HelpBoxMessageType.Error
             ));
         }

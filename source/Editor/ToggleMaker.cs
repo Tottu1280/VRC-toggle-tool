@@ -53,7 +53,7 @@ public class ToggleMaker
 
         if (string.IsNullOrEmpty(path))
         {
-            Debug.LogError("保存先のファイルが見つかりません");
+            Debug.LogError("Cannot find the path to save");
             return null;
         }
 
@@ -217,7 +217,7 @@ public class ToggleMaker
 
         if (controller == null || clip == null)
         {
-            Debug.LogError("FX Controller または AnimationClip が見つかりません");
+            Debug.LogError("FX Controller or AnimationClip does not found");
             return;
         }
 
@@ -352,7 +352,7 @@ public class ToggleMaker
 
         if (targetLayer == null)
         {
-            Debug.LogError("Layerが見つかりません");
+            Debug.LogError("Layer not found");
             return;
         }
 
@@ -370,7 +370,7 @@ public class ToggleMaker
 
         if (offState == null || onState == null)
         {
-            Debug.LogError("OffAnim または OnAnim が見つかりません");
+            Debug.LogError("OffAnim or OnAnim does not found");
             return;
         }
 
@@ -410,7 +410,7 @@ public class ToggleMaker
 
         if (targetLayer == null)
         {
-            Debug.LogError("Layerが見つかりません");
+            Debug.LogError("Layer does not found");
             return;
         }
 
@@ -467,13 +467,13 @@ public class ToggleMaker
     {
         if (menu == null)
         {
-            Debug.LogError("Expression Menuが見つかりません");
+            Debug.LogError("Expression Menu was not found");
             return null;
         }
 
         if (menu.controls.Count >= 8)
         {
-            Debug.LogError("Expression MenuのControlが上限に達しています");
+            Debug.LogError("The maximum number of controls in Expression Menu has been reached");
             return null;
         }
 
@@ -507,13 +507,13 @@ public class ToggleMaker
     {
         if (menu == null)
         {
-            Debug.LogError("Expression Menuが見つかりません");
+            Debug.LogError("Expression Menu does not found");
             return;
         }
 
         if (menu.controls.Any(c => c.name == controlName))
         {
-            Debug.LogWarning("同名のControlが既に存在します");
+            Debug.LogWarning("A control with same name already exists");
             return;
         }
 
@@ -544,7 +544,7 @@ public class ToggleMaker
     {
         if (param == null)
         {
-            Debug.LogError("Expression Parametersが見つかりません");
+            Debug.LogError("Expression Parameters does not found");
             return;
         }
 
