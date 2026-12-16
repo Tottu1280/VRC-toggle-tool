@@ -12,8 +12,9 @@ public class ToggleMaker
 {
     private string BaseFolderPath;
     private AvatarDataSave avatarDataSave;
+    private ToggleRemover toggleremover = new ToggleRemover(); 
 
-    public void SaveJson(
+    private void SaveJson(
         AvatarDataSave  data, 
         string          path)
     {
@@ -22,7 +23,7 @@ public class ToggleMaker
         System.IO.File.WriteAllText(path, json);
     }
 
-    public string GetGUID<T>(
+    private string GetGUID<T>(
         T target
         ) where T : UnityEngine.Object
     {
@@ -31,19 +32,12 @@ public class ToggleMaker
         return AssetDatabase.AssetPathToGUID(path);
     }
 
-    public string GetID<T>(
+    private string GetID<T>(
         T target
         )where T : UnityEngine.Object
     {
         GlobalObjectId id = GlobalObjectId.GetGlobalObjectIdSlow(target);
         return id.ToString();
-    }
-
-    public VRCExpressionsMenu LoadFromGUID(string guid)
-    {
-        string path = AssetDatabase.GUIDToAssetPath(guid);
-
-        return AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(path);
     }
 
     private string GetSavePath(GameObject targetObject)
@@ -66,7 +60,7 @@ public class ToggleMaker
         return System.IO.Path.GetDirectoryName(path);
     }
 
-    public void SaveAssetOnAvatarFolder<T>(
+    private void SaveAssetOnAvatarFolder<T>(
         string      name,
         T           asset,
         GameObject  targetObject,
@@ -93,7 +87,7 @@ public class ToggleMaker
         AssetDatabase.CreateAsset(asset, savePath);
     }
 
-    public string GetShapekeyPropertyName(
+    private string GetShapekeyPropertyName(
         ToggleItem item
     )
     {
@@ -105,7 +99,7 @@ public class ToggleMaker
         return propertyName;
     }
 
-    public AnimationClip CreateClip(
+    private AnimationClip CreateClip(
         ToggleItem    item,
         GameObject    targetObject,
         bool          state
@@ -159,7 +153,7 @@ public class ToggleMaker
         return clip;
     }
 
-    public AnimationClip CreateClipInt(
+    private AnimationClip CreateClipInt(
         ToggleItem    item,
         ToggleItem    TargetItem,
         GameObject    targetObject
@@ -212,7 +206,7 @@ public class ToggleMaker
         return clip;
     }
 
-    public void AddAnimationToFX(
+    private void AddAnimationToFX(
         AvatarData data,
         AnimationClip clip,
         string LayerName,
@@ -227,7 +221,7 @@ public class ToggleMaker
             return;
         }
 
-        // 既存Layerを検索
+
         AnimatorControllerLayer[] controllerLayers = controller.layers;
 
         int layerIndex = System.Array.FindIndex(
@@ -239,35 +233,28 @@ public class ToggleMaker
 
         if (layerIndex < 0)
         {
-            // Layerが存在しない場合、新規作成
             controller.AddLayer(LayerName);
 
             controllerLayers = controller.layers;
             layerIndex = controllerLayers.Length - 1;
         }
 
-        // 対象Layerを取得
         targetLayer = controllerLayers[layerIndex];
 
-        // Weightを1に設定
         targetLayer.defaultWeight = 1f;
 
-        // StateMachineを取得
         AnimatorStateMachine stateMachine =
             targetLayer.stateMachine;
 
-        // 同名Stateを検索
         AnimatorState state = stateMachine.states
             .Select(s => s.state)
             .FirstOrDefault(s => s.name == clip.name);
 
-        // Stateがなければ作成
         if (state == null)
         {
             state = stateMachine.AddState(clip.name);
         }
 
-        // AnimationClipを割り当て
         state.motion = clip;
         state.writeDefaultValues = false;
 
@@ -275,14 +262,13 @@ public class ToggleMaker
             stateMachine.defaultState = state;
         }
 
-        // Layerの変更を反映
         controllerLayers[layerIndex] = targetLayer;
         controller.layers = controllerLayers;
 
         EditorUtility.SetDirty(controller);
     }
 
-    public string ConvertParameterName(string input)
+    private string ConvertParameterName(string input)
     {
         string[] words = input.Split(
             new char[] { ' ' },
@@ -297,7 +283,7 @@ public class ToggleMaker
         return string.Join("", words);
     }
 
-    public AnimatorStateTransition NewToggleTransitionMaker(
+    private AnimatorStateTransition NewToggleTransitionMaker(
         AnimatorState from,
         AnimatorState to,
         string ParamName,
@@ -327,7 +313,7 @@ public class ToggleMaker
         return Transition;
     }
 
-    public AnimatorStateTransition NewToggleTransitionMakerInt(
+    private AnimatorStateTransition NewToggleTransitionMakerInt(
         AnimatorStateMachine stateMachine,
         AnimatorState TargetState,
         string ParamName,
@@ -349,7 +335,7 @@ public class ToggleMaker
         return Transition;
     }
 
-    public void connectAnim(
+    private void connectAnim(
         AvatarData  data,
         string      LayerName,
         string      offName,
@@ -407,7 +393,7 @@ public class ToggleMaker
         EditorUtility.SetDirty(controller);
     }
 
-    public void connectAnimInt(
+    private void connectAnimInt(
         AvatarData  data,
         string      LayerName,
         string      NeutralName,
@@ -473,7 +459,7 @@ public class ToggleMaker
         EditorUtility.SetDirty(controller);
     }
 
-    public void AddMenuToggle(
+    private void AddMenuToggle(
         VRCExpressionsMenu  menu,
         string              controlName,
         string              parameterName,
@@ -486,14 +472,12 @@ public class ToggleMaker
             return;
         }
 
-        // 1メニューにつき最大8個
         if (menu.controls.Count >= 8)
         {
             Debug.LogError("Expression MenuのControlが上限に達しています");
             return;
         }
 
-        // 同名Controlがあれば追加しない
         if (menu.controls.Any(c => c.name == controlName))
         {
             Debug.LogWarning("同名のControlが既に存在します");
@@ -519,7 +503,7 @@ public class ToggleMaker
         EditorUtility.SetDirty(menu);
     }
 
-    public void AddExpressionParameter(
+    private void AddExpressionParameter(
         VRCExpressionParameters     param,
         string                      parameterName,
         bool                        IsBool
@@ -531,7 +515,6 @@ public class ToggleMaker
             return;
         }
 
-        // 既に存在するか確認
         if (param.parameters.Any(p => p.name == parameterName))
         {
             return;
@@ -565,27 +548,14 @@ public class ToggleMaker
         EditorUtility.SetDirty(param);
     }
 
-    public void DeleteAllAnimationClips(string folderPath)
-    {
-        string[] guids = AssetDatabase.FindAssets(
-            "t:AnimationClip",
-            new[] { folderPath }
-        );
-
-        foreach (string guid in guids)
-        {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-
-            AssetDatabase.DeleteAsset(path);
-        }
-    }
-
     public void Process(AvatarData data)
     {
         List<ToggleItem> toggleItems = data.toggleItems;
         avatarDataSave = new AvatarDataSave();
 
-        avatarDataSave.targetObjectGUID = GetID(data.targetObject);
+        avatarDataSave.targetObjectID = GetID(data.targetObject);
+        avatarDataSave.targetparametersGUID = GetGUID(data.parameters);
+        avatarDataSave.targetfxLayerGUID    = GetGUID(data.fxLayer);
 
         //Make Base Folder
         string folderPathToObject = GetSavePath(data.targetObject);
@@ -604,11 +574,7 @@ public class ToggleMaker
 
         if (File.Exists(SaveJsonPath))
         {
-            DeleteAllAnimationClips(BaseFolderPath + "/ToggleAnimations");
-            DeleteAllAnimationClips(BaseFolderPath + "/ToggleMenus");
-
-            string saveJsonfile = File.ReadAllText(SaveJsonPath);
- 
+            toggleremover.RemoveProcess(SaveJsonPath, BaseFolderPath);
         }
 
         foreach (ToggleItem item in toggleItems)
@@ -629,15 +595,19 @@ public class ToggleMaker
                 List<AnimationClip> OnToggles = new List<AnimationClip>();
 
                 string ParamName = ConvertParameterName(item.name);
+                NewSave.paramname = ParamName;
 
                 int controlNum = 1;
+
+                VRCExpressionsMenu targetMenu = item.targetMenu;
+                
                 foreach(ToggleItem child in item.children){
                     AnimationClip NewClip = CreateClipInt(item, child, data.targetObject);
                     AddAnimationToFX(data, NewClip, item.name, false);
                     OnToggles.Add(NewClip);
 
-                    AddMenuToggle(item.targetMenu, child.name, ParamName, controlNum);
-                    controlNum += 1;
+                    AddMenuToggle(targetMenu, child.name, ParamName, controlNum);
+                    controlNum ++;
 
                     ToggleItemSave NewChildSave = new ToggleItemSave
                     {
@@ -679,6 +649,7 @@ public class ToggleMaker
                 ToggleItemSave NewSave = new ToggleItemSave
                 {
                     name                = item.name,
+                    paramname           = ParamName,
                     offSlider           = item.offSlider,
                     onSlider            = item.onSlider,
                     targetMeshID        = GetID(item.targetMesh),

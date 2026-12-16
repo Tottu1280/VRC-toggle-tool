@@ -38,6 +38,7 @@ namespace ToggleMakerClass
     [Serializable]
     public class ToggleItemSave{
         public string                               name;
+        public string                               paramname;
         public int                                  offSlider;
         public int                                  onSlider;
         public string                               targetMeshID;
@@ -50,7 +51,9 @@ namespace ToggleMakerClass
     
     [Serializable]
     public class AvatarDataSave{
-        public string                               targetObjectGUID;
+        public string                               targetObjectID;
+        public string                               targetparametersGUID;
+        public string                               targetfxLayerGUID; 
         public List<ToggleItemSave>                 toggleItemsSave     = new List<ToggleItemSave>();
     }
 }
