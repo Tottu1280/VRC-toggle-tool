@@ -1,6 +1,6 @@
 <div align="center">
 <img src="./images/logo.png"></img><br>
-A powerfull tool for making multiple toggles with only few clicks!
+A powerful tool for making multiple toggles with only few clicks!
 </div>
 
 # Features
