@@ -459,6 +459,45 @@ public class ToggleMaker
         EditorUtility.SetDirty(controller);
     }
 
+    private VRCExpressionsMenu AddNextMenu(
+        GameObject    targetObject,
+        VRCExpressionsMenu  menu,
+        int repeated
+    )
+    {
+        if (menu == null)
+        {
+            Debug.LogError("Expression Menuが見つかりません");
+            return null;
+        }
+
+        if (menu.controls.Count >= 8)
+        {
+            Debug.LogError("Expression MenuのControlが上限に達しています");
+            return null;
+        }
+
+        VRCExpressionsMenu.Control control =
+            new VRCExpressionsMenu.Control();
+
+        VRCExpressionsMenu newMenu = new VRCExpressionsMenu();
+        newMenu.name = menu.name + "_" + repeated;
+
+        control.name = "Next";
+
+        control.type = VRCExpressionsMenu.Control.ControlType.SubMenu;
+
+        control.subMenu = newMenu;
+
+        menu.controls.Add(control);
+
+        EditorUtility.SetDirty(menu);
+
+        SaveAssetOnAvatarFolder(newMenu.name, newMenu, targetObject, "ToggleMenus", ".asset");
+
+        return newMenu;
+    }
+
     private void AddMenuToggle(
         VRCExpressionsMenu  menu,
         string              controlName,
@@ -469,12 +508,6 @@ public class ToggleMaker
         if (menu == null)
         {
             Debug.LogError("Expression Menuが見つかりません");
-            return;
-        }
-
-        if (menu.controls.Count >= 8)
-        {
-            Debug.LogError("Expression MenuのControlが上限に達しています");
             return;
         }
 
@@ -607,7 +640,10 @@ public class ToggleMaker
                     OnToggles.Add(NewClip);
 
                     AddMenuToggle(targetMenu, child.name, ParamName, controlNum);
-                    controlNum ++;
+
+                    if (targetMenu.controls.Count % 7 == 0 && item.children.Count - controlNum > 1 ){
+                        targetMenu = AddNextMenu(data.targetObject, item.targetMenu, controlNum / 7);
+                    }
 
                     ToggleItemSave NewChildSave = new ToggleItemSave
                     {
@@ -621,6 +657,7 @@ public class ToggleMaker
                     };
 
                     NewSave.children.Add(NewChildSave);
+                    controlNum ++;
                 }
 
                 connectAnimInt(data, item.name, Neutral.name, OnToggles, ParamName);

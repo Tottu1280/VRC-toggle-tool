@@ -117,7 +117,7 @@ public class ToggleRemover
                         RemoveToggle(menu, child.name);
                         i++;
                     }
-                    if (toggle.children.Count > 8){
+                    if (toggle.children.Count + menu.controls.Count > 8){
                         RemoveToggle(menu, "Next");
                     }
                 }
