@@ -7,7 +7,9 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using ToggleMakerClass;
+
 
 public class VRCToggleToolGUI : EditorWindow
 {
@@ -19,6 +21,7 @@ public class VRCToggleToolGUI : EditorWindow
     private VisualTreeAsset GroupEntryUXML;
 
     private ToggleMaker processor = new ToggleMaker();
+    private ToggleLoader loader = new ToggleLoader();
 
     private bool                        ObjSelected     = false;
     private bool                        DescIsThere     = false;
@@ -91,6 +94,26 @@ public class VRCToggleToolGUI : EditorWindow
             CaptureAvatarState();
             RefreshMainUI();
         }
+    }
+
+    private string GetSavePath(GameObject targetObject)
+    {
+        string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(
+            targetObject
+        );
+
+        if (string.IsNullOrEmpty(path))
+        {
+            path = AssetDatabase.GetAssetPath(targetObject);
+        }
+
+        if (string.IsNullOrEmpty(path))
+        {
+            Debug.LogError("Cannot find the path to save");
+            return null;
+        }
+
+        return System.IO.Path.GetDirectoryName(path);
     }
 
     private AnimatorController GetFXController(
@@ -667,6 +690,15 @@ public class VRCToggleToolGUI : EditorWindow
         VisualElement listRoot = ListMainUXML.Instantiate();
 
         MainlistView = listRoot.Q<ListView>("ToggleList");
+
+        //Load
+
+        string SaveJsonPath = GetSavePath(avatardata.targetObject) + "/VRCToggleTool_Result/ToggleMakerSave.json";
+
+        if (File.Exists(SaveJsonPath))
+        {
+            avatardata.toggleItems = loader.Load(SaveJsonPath);
+        }
 
         MainlistView.itemsSource = avatardata.toggleItems;
 
