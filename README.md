@@ -28,10 +28,10 @@ If you put something in any folder in "VRCToggleMaker_result" that will generate
 | Bool Toggle                       |A classic toggle type...                                                                   |:heavy_check_mark: |
 | Int Toggle                        |A toggle type that can handle with interger. Often used for expression                     |:heavy_check_mark: |
 | Revert Previous Result            |When you did a mistake and redo Toggle generation wipe off the previous result             |:heavy_check_mark: |
-| Generate extra menu               |When you made a group more than 8 it will make extra menu                                  |:heavy_check_mark: |
+| Generate extra menu               |When you made a group more than 8 it will make extra menu                                  |half yes (still have issue) |
 | Shapekey Toggle                   |A toggle that will change a value of a shapekey                                            |:heavy_check_mark: |
 | Toggle with Multiple Shapekeys    |A toggle that will change values of multiple shapekey                                      |:x:                |
-| Save/Load                         |Save and load the toggle setting you set up                                                |:x:                |
+| Save/Load                         |Save and load the toggle setting you set up                                                |:heavy_check_mark:                |
 | GameObject Toggle                 |A toggle that will switch GameObject's visibility                                          |:x:                |
 | Material Switch Toggle            |A toggle that will switch Material                                                         |:x:                |
 | Toggle preset maker               |Make a button that will set multiple toggles to preset value                               |:x:                |
